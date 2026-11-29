@@ -17,6 +17,12 @@
         description="@string/dt_delta_desc"
         graphical="true"
         icon="@drawable/ic_launcher_foreground" />
+    <DataType
+        typeId="descent-profile"
+        displayName="@string/dt_profile_name"
+        description="@string/dt_profile_desc"
+        graphical="true"
+        icon="@drawable/ic_launcher_foreground" />
     <BonusAction
         actionId="sync-now"
         displayName="@string/action_sync" />

@@ -37,8 +37,18 @@ data class Descent(
     val lengthM: Double,
     val curve: DoubleArray,
     /** Solo le discese vengono tracciate; le altre stanno sulla mappa e basta. */
-    val isDescent: Boolean = true
+    val isDescent: Boolean = true,
+    /** Quote a passo costante lungo il segmento, per il campo "Profilo discesa". */
+    val elev: DoubleArray = DoubleArray(0)
 )
+
+fun parseNumbers(cs: String): DoubleArray {
+    val parts = if (cs.isEmpty()) emptyList() else cs.split(",")
+    if (parts.size < 2) return DoubleArray(0)
+    val c = DoubleArray(parts.size)
+    for (k in parts.indices) c[k] = parts[k].toDoubleOrNull() ?: return DoubleArray(0)
+    return c
+}
 
 fun parseKom(s: String): Double {
     val parts = s.trim().split(":")
@@ -151,18 +161,7 @@ fun readSegments(context: Context): List<Descent> {
             val o = arr.getJSONObject(i)
             val la = o.getDouble("lat")
             val ln = o.getDouble("lng")
-            val cs = o.optString("curve", "")
-            val parts = if (cs.isEmpty()) emptyList() else cs.split(",")
-            val curve = if (parts.size < 2) DoubleArray(0) else {
-                val c = DoubleArray(parts.size)
-                var ok = true
-                for (k in parts.indices) {
-                    val v = parts[k].toDoubleOrNull()
-                    if (v == null) { ok = false; break }
-                    c[k] = v
-                }
-                if (ok) c else DoubleArray(0)
-            }
+            val curve = parseNumbers(o.optString("curve", ""))
             out.add(
                 Descent(
                     o.optString("name", "?"),
@@ -173,7 +172,8 @@ fun readSegments(context: Context): List<Descent> {
                     parseKom(o.optString("kom", "0")),
                     o.optDouble("len", 0.0),
                     curve,
-                    o.optBoolean("desc", true)
+                    o.optBoolean("desc", true),
+                    parseNumbers(o.optString("elev", ""))
                 )
             )
         }
@@ -190,6 +190,8 @@ class DescentTracker(private val ext: TemplateExtension) {
     companion object {
         const val JOIN_OFF = 40.0
         const val JOIN_FRAC = 0.25
+        /** Distanza dal punto di partenza entro cui si e' "sulla linea". */
+        const val START_TOL = 10.0
         const val APPROACH_RADIUS = 300.0
         const val MAX_JUMP = 80.0
         /** Quanto si aspetta il live nativo prima di subentrare. */
@@ -208,9 +210,18 @@ class DescentTracker(private val ext: TemplateExtension) {
     @Volatile var myAvgText = "--"
     @Volatile var remainingText = "--"
     @Volatile var nearestDist = -1.0
+    @Volatile var nearestName = ""
     @Volatile var lapAvgKmh = -1.0
     @Volatile var simulating = false
     @Volatile var armedName: String? = null
+
+    // Stato letto dal campo "Profilo discesa": il segmento in corso (o appena
+    // chiuso, durante i 15 s di risultato), dove si e' arrivati e da quanto.
+    @Volatile var viewSeg: Descent? = null
+    @Volatile var viewFrac = 0.0
+    @Volatile var viewJoin = 0.0
+    @Volatile var viewElapsed = 0.0
+    private var avgSmooth = -1.0
 
     private val cooldowns = HashMap<String, Long>()
     private val announced = HashMap<String, Long>()
@@ -413,6 +424,10 @@ class DescentTracker(private val ext: TemplateExtension) {
         ext.markLap()
 
         val speed = len / kom * 0.93
+        viewSeg = d
+        viewJoin = 0.0
+        viewFrac = 0.0
+        viewElapsed = 0.0
         var vt = 0.0
         while (vt < kom * 1.4) {
             vt += 5.0
@@ -425,6 +440,8 @@ class DescentTracker(private val ext: TemplateExtension) {
             ahead = sv < 0
             myAvgText = "%.1f".format(along / vt * 3.6)
             remainingText = fmtKm(len - along)
+            viewFrac = frac
+            viewElapsed = vt
             if (frac >= 0.999) break
             try { Thread.sleep(500) } catch (e: Exception) { break }
         }
@@ -440,6 +457,7 @@ class DescentTracker(private val ext: TemplateExtension) {
         try { Thread.sleep(15000) } catch (e: Exception) { }
         holding = false
         simulating = false
+        viewSeg = null
         deltaText = "--"; komAvgText = "--"; myAvgText = "--"; remainingText = "--"
     }
 
@@ -457,6 +475,7 @@ class DescentTracker(private val ext: TemplateExtension) {
     private fun resetTexts() {
         deltaText = "--"; komAvgText = "--"; myAvgText = "--"; remainingText = "--"
         ahead = false; delta = 0.0
+        viewSeg = null
     }
 
     /** [distanza dal tracciato, frazione lungo il tracciato, lunghezza totale] o null */
@@ -476,13 +495,20 @@ class DescentTracker(private val ext: TemplateExtension) {
         val limit = total * JOIN_FRAC
         var bo = Double.MAX_VALUE
         var ba = 0.0
+        var bi = -1
+        var bt = 0.0
         var i = 0
         while (i < p.size - 1 && c[i] <= limit) {
             val r = projSeg(lat, lng, p[i][0], p[i][1], p[i + 1][0], p[i + 1][1])
-            if (r[0] < bo) { bo = r[0]; ba = c[i] + (c[i + 1] - c[i]) * r[1] }
+            if (r[0] < bo) { bo = r[0]; ba = c[i] + (c[i + 1] - c[i]) * r[1]; bi = i; bt = r[1] }
             i++
         }
         if (bo > JOIN_OFF) return null
+        // Ancora prima della linea di partenza: la proiezione cade sul punto
+        // iniziale (t schiacciato a 0) ma si e' a decine di metri da li'. Il
+        // 29/11/2026 su Tetti Pietra Forata l'aggancio e' scattato 44 m prima
+        // della partenza: cronometro e giro partiti 4 s in anticipo.
+        if (bi == 0 && bt <= 0.0 && bo > START_TOL) return null
         return doubleArrayOf(bo, ba / total, total)
     }
 
@@ -517,12 +543,14 @@ class DescentTracker(private val ext: TemplateExtension) {
         lastLocMs = now
 
         var best = -1.0
+        var bestName = ""
         for (d in list) {
             if (!d.isDescent) continue
             val dd = haversine(lat, lng, d.lat, d.lng)
-            if (best < 0 || dd < best) best = dd
+            if (best < 0 || dd < best) { best = dd; bestName = d.name }
         }
         nearestDist = best
+        nearestName = bestName
 
         val c = cur
         if (c == null) {
@@ -593,6 +621,7 @@ class DescentTracker(private val ext: TemplateExtension) {
                 // tempo gia' contato dall'aggancio.
                 provisional = false
                 active = true
+                viewSeg = c
                 ext.beepStart()
                 ext.markLap()
             }
@@ -646,6 +675,10 @@ class DescentTracker(private val ext: TemplateExtension) {
                     joinFrac = info[1]
                     alongMax = joinFrac * polyLen
                     traveled = alongMax
+                    viewJoin = joinFrac
+                    viewFrac = joinFrac
+                    viewElapsed = 0.0
+                    avgSmooth = -1.0
                     smoothInit = false
                     smoothVal = 0.0
                     delta = 0.0
@@ -692,22 +725,23 @@ class DescentTracker(private val ext: TemplateExtension) {
             ahead = false
             komAvgText = "--"
         }
-        // La propria media arriva dalla media del giro del Karoo: il giro viene
-        // segnato all'ingresso nel segmento, quindi copre esattamente il tratto
-        // percorso. Calcolarla come distanza diviso tempo dava un dente di sega,
-        // perche' alongMax avanza a scatti a ogni rilevamento GPS mentre elapsed
-        // scorre liscio, e il campo si ridisegna due volte al secondo.
-        // Nei primi secondi il giro puo' non essersi ancora azzerato: li' si usa
-        // ancora il calcolo diretto.
-        // Dentro al segmento si mostra la stessa media del giro che si legge
-        // fuori: il giro viene segnato all'ingresso, quindi copre esattamente il
-        // tratto percorso, ed e' gia' lisciata dal Karoo. Il calcolo diretto resta
-        // solo come ripiego se quel flusso non e' ancora arrivato.
-        myAvgText = if (lapAvgKmh >= 0.0) "%.1f".format(lapAvgKmh)
-        else if (elapsed > 1.0)
-            "%.1f".format((alongMax - joinFrac * polyLen) / elapsed * 3.6)
-        else "0.0"
+        // La propria media va misurata come quella del KOM: metri UFFICIALI del
+        // segmento diviso tempo. Prima si usava la media del giro del Karoo, ma
+        // quella conta la distanza GPS del Karoo, che sulle strade tortuose e'
+        // piu' lunga della lunghezza Strava: il 29/11/2026 su Tetti Pietra Forata
+        // (3412 m) il Karoo ne aveva contati ~3540 e mostrava 35,2 km/h contro
+        // il KOM a 34,2, mentre per Strava la media era 33,9 e il KOM non c'era.
+        // Lisciata per non fare il dente di sega a ogni rilevamento GPS.
+        if (elapsed > 3.0 && polyLen > 0.0) {
+            val scale = if (c.lengthM > 0.0) c.lengthM / polyLen else 1.0
+            val ridden = (alongMax - joinFrac * polyLen) * scale
+            val raw = ridden / elapsed * 3.6
+            avgSmooth = if (avgSmooth < 0.0) raw else avgSmooth + (raw - avgSmooth) * 0.25
+            myAvgText = "%.1f".format(avgSmooth)
+        } else myAvgText = "0.0"
         remainingText = fmtKm(polyLen - alongMax)
+        viewFrac = frac
+        viewElapsed = elapsed
 
         val toEnd = haversine(lat, lng, c.endLat, c.endLng)
         if (toEnd < minToEnd) minToEnd = toEnd
@@ -730,6 +764,12 @@ class DescentTracker(private val ext: TemplateExtension) {
         joinFrac = jFrac
         alongMax = joinFrac * polyLen
         traveled = alongMax
+        avgSmooth = -1.0
+        viewJoin = joinFrac
+        viewFrac = joinFrac
+        viewElapsed = 0.0
+        // I non-discesa partono provvisori: il profilo compare solo se subentriamo.
+        viewSeg = if (d.isDescent) d else null
         startMs = System.currentTimeMillis()
         hookMs = startMs
         confirmed = false
@@ -781,6 +821,12 @@ class DescentTracker(private val ext: TemplateExtension) {
         else total
         delta = fin
         deltaText = if (c.komSec > 0) fmtDelta(fin) else "%.0f".format(fin)
+        // Media finale sullo stesso metro del KOM: lunghezza ufficiale coperta
+        // diviso tempo totale, cosi' e' coerente col distacco mostrato accanto.
+        val lenOff = if (c.lengthM > 0.0) c.lengthM else polyLen
+        if (total > 1.0) myAvgText = "%.1f".format(lenOff * (1.0 - joinFrac) / total * 3.6)
+        viewFrac = 1.0
+        viewElapsed = total
         ahead = c.komSec > 0 && fin < 0
         remainingText = "0.00"
         holdUntil = System.currentTimeMillis() + 15000L
@@ -829,7 +875,8 @@ class TemplateExtension : KarooExtension("template-id", "1.0") {
     override val types by lazy {
         listOf(
             DescentDistanceType(this, extension),
-            DescentDeltaType(this, extension)
+            DescentDeltaType(this, extension),
+            DescentProfileType(this, extension)
         )
     }
 

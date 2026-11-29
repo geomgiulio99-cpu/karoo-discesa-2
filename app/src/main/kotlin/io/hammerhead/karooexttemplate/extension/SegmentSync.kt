@@ -104,6 +104,7 @@ object SegmentSync {
                 var kom = ""
                 var poly = ""
                 var curve = ""
+                var elev = ""
 
                 // 1) dalla cache
                 val c = if (cache.has(key)) cache.getJSONObject(key) else null
@@ -111,6 +112,7 @@ object SegmentSync {
                     kom = c.optString("kom", "")
                     poly = c.optString("poly", "")
                     curve = c.optString("curve", "")
+                    elev = c.optString("elev", "")
                 }
                 // 2) da quel che avevamo già salvato
                 val pv = prev[key]
@@ -123,6 +125,7 @@ object SegmentSync {
                     }
                     if (poly.isBlank()) poly = pv.optString("poly", "")
                     if (curve.isBlank()) curve = pv.optString("curve", "")
+                    if (elev.isBlank()) elev = pv.optString("elev", "")
                 }
 
                 // 3) scarico solo quel che manca, e solo se c'è budget
@@ -154,15 +157,20 @@ object SegmentSync {
                     }
                 }
 
-                if (budget && curve.isBlank() && poly.isNotBlank()) {
+                // Il profilo altimetrico disegnato nel campo "Profilo discesa" arriva
+                // dalla stessa chiamata della curva: per le discese gia' in cache
+                // senza profilo si rifa' quella chiamata una volta sola.
+                if (budget && poly.isNotBlank() &&
+                    (curve.isBlank() || (isDescent && elev.isBlank()))) {
                     try {
                         val st = JSONObject(
                             apiGet("/segments/$id/streams?keys=distance,altitude&key_by_type=true", token)
                         )
-                        curve = buildCurve(
-                            st.optJSONObject("distance")?.optJSONArray("data"),
-                            st.optJSONObject("altitude")?.optJSONArray("data")
-                        )
+                        val dd = st.optJSONObject("distance")?.optJSONArray("data")
+                        val aa = st.optJSONObject("altitude")?.optJSONArray("data")
+                        val nc = buildCurve(dd, aa)
+                        if (nc.isNotBlank()) curve = nc
+                        if (isDescent) elev = buildElev(dd, aa)
                         fetched++
                         Thread.sleep(250)
                     } catch (e: Exception) {
@@ -180,9 +188,11 @@ object SegmentSync {
                     nc.put("kom", kom)
                     nc.put("poly", poly)
                     nc.put("curve", curve)
+                    nc.put("elev", elev)
                     cache.put(key, nc)
                 }
-                if (kom.isBlank() || poly.isBlank() || curve.isBlank()) missing++
+                if (kom.isBlank() || poly.isBlank() || curve.isBlank() ||
+                    (isDescent && elev.isBlank())) missing++
 
                 // il segmento entra SEMPRE nella lista
                 val start = seg.getJSONArray("start_latlng")
@@ -201,6 +211,7 @@ object SegmentSync {
                 o.put("kom", if (kom.isBlank()) "n/d" else kom)
                 o.put("len", seg.optDouble("distance", 0.0).toInt())
                 o.put("curve", curve)
+                o.put("elev", elev)
                 o.put("desc", isDescent)
                 result.put(o)
 
@@ -229,6 +240,33 @@ object SegmentSync {
         } finally {
             running = false
         }
+    }
+
+    /**
+     * Profilo altimetrico ricampionato a passo costante (100 tratti), quote in
+     * metri con un decimale. Serve solo a disegnare: la lunghezza vera e' "len".
+     */
+    private fun buildElev(distances: JSONArray?, altitudes: JSONArray?): String {
+        if (distances == null || altitudes == null) return ""
+        val n = Math.min(distances.length(), altitudes.length())
+        if (n < 5) return ""
+        val d = DoubleArray(n) { distances.optDouble(it, 0.0) }
+        val a = DoubleArray(n) { altitudes.optDouble(it, 0.0) }
+        val tot = d[n - 1] - d[0]
+        if (tot <= 0.0) return ""
+        val steps = 100
+        val sb = StringBuilder()
+        var idx = 1
+        for (k in 0..steps) {
+            val target = d[0] + tot * k / steps
+            while (idx < n - 1 && d[idx] < target) idx++
+            val d0 = d[idx - 1]; val d1 = d[idx]
+            val v = if (d1 > d0) a[idx - 1] + (a[idx] - a[idx - 1]) * (target - d0) / (d1 - d0)
+            else a[idx]
+            if (k > 0) sb.append(",")
+            sb.append(String.format(java.util.Locale.US, "%.1f", v))
+        }
+        return sb.toString()
     }
 
     private fun buildCurve(distances: JSONArray?, altitudes: JSONArray?): String {

@@ -7,4 +7,6 @@
     <string name="dt_delta_name">Distacco KOM</string>
     <string name="action_sync">Sincronizza segmenti</string>
     <string name="dt_delta_desc">Secondi di vantaggio o ritardo sul KOM nel segmento in discesa</string>
+    <string name="dt_profile_name">Profilo discesa</string>
+    <string name="dt_profile_desc">Profilo altimetrico live del segmento in discesa, con la tua posizione e il fantasma del KOM</string>
 </resources>
