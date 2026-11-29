@@ -93,7 +93,7 @@ class DescentProfileType(
         val t = ext.tracker
         val seg = t.viewSeg
         if (seg == null) {
-            drawIdle(cv, w, h, t.nearestName, t.nearestDist)
+            drawLapAvg(cv, w, h, t.lapAvgKmh)
             return
         }
         val hasKom = seg.komSec > 0.0
@@ -144,6 +144,26 @@ class DescentProfileType(
             550.0 - 180.0 * x - 12.0 * Math.sin(x * 9.0) + 8.0 * Math.cos(x * 23.0)
         }
         drawProfile(cv, w, h, e, 3400.0, 0.42, 0.47, 9.0, 52.0)
+    }
+
+    /**
+     * Fuori dal segmento: la media del giro in corso, come faceva il campo
+     * Distacco KOM. Il giro viene segnato all'ingresso di ogni segmento.
+     */
+    private fun drawLapAvg(cv: Canvas, w: Int, h: Int, lap: Double) {
+        cv.drawColor(Color.BLACK)
+        val p = Paint(Paint.ANTI_ALIAS_FLAG)
+        p.textAlign = Paint.Align.CENTER
+        p.color = Color.WHITE
+        p.typeface = Typeface.DEFAULT_BOLD
+        p.textSize = Math.min(h * 0.42f, w * 0.2f)
+        val label = if (lap >= 0) String.format("%.1f", lap) else "--"
+        val y = h * 0.5f + p.textSize * 0.3f
+        cv.drawText(label, w / 2f, y, p)
+        p.typeface = Typeface.DEFAULT
+        p.color = 0xFFBBBBBB.toInt()
+        p.textSize = Math.min(h * 0.12f, w * 0.06f)
+        cv.drawText("km/h giro", w / 2f, y + p.textSize * 1.6f, p)
     }
 
     private fun drawIdle(cv: Canvas, w: Int, h: Int, name: String, dist: Double) {
