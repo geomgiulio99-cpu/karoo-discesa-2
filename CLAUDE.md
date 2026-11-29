@@ -194,8 +194,13 @@ risincronizzare, altrimenti resta in uso la cache vecchia.
 
 ## Campo "Profilo discesa"
 
-Campo grafico (`ProfileField.kt`): bitmap ridotta a 320 px di larghezza e
-allargata dall'ImageView. Quote in `elev` (101 punti), scaricate solo per le
-discese con la stessa chiamata `streams` della curva. Pendenza su finestra di
-~200 m, altrimenti i colori vengono a righine. Il cerchio giallo e' il KOM
-secondo il modello di ritmo (`komFracAt`).
+Campo grafico (`ProfileField.kt`) disegnato come il live segment nativo del
+Karoo 3 (foto del 29/11/2026): fondo arancio, profilo pesca con bordo nero,
+tratto fatto in giallo, traguardo a scacchi, km fatti / tempo / km mancanti in
+basso. Giulio vuole **solo il KOM** come riferimento (niente PR o rivali): la
+pastiglia col distacco e' grande, verde in vantaggio e rossa in ritardo, a
+destra se il KOM e' davanti e a sinistra se e' dietro. A segmento finito, per
+i 15 s del risultato, riquadro "NUOVO KOM" / "KOM NON PRESO" con i due tempi.
+Bitmap ridotta a 320 px di larghezza e allargata dall'ImageView. Quote in
+`elev` (101 punti), scaricate solo per le discese con la stessa chiamata
+`streams` della curva. Il segnalino del KOM usa `komFracAt` (modello di ritmo).
