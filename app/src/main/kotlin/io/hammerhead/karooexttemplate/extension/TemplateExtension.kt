@@ -1117,7 +1117,7 @@ class TemplateExtension : KarooExtension("template-id", "1.0") {
             if (s.isDescent) {
                 di++
                 if (s.poly.isNotEmpty()) {
-                    lines.add(ShowPolyline("discesa-$di", s.poly, 0xFFFF6600.toInt(), 8))
+                    lines.add(ShowPolyline("discesa-$di", s.poly, 0xFFFF6600.toInt(), 8)) // discese: arancio
                 }
                 symbols.add(
                     Symbol.POI("disc-start-$di", s.lat, s.lng, Symbol.POI.Types.SUMMIT,
@@ -1129,7 +1129,7 @@ class TemplateExtension : KarooExtension("template-id", "1.0") {
                 )
             } else {
                 if (s.poly.isNotEmpty()) {
-                    lines.add(ShowPolyline("segmento-$si", s.poly, 0xFFFF6600.toInt(), 8))
+                    lines.add(ShowPolyline("segmento-$si", s.poly, 0xFF8E24AA.toInt(), 8)) // salite: viola
                 }
                 // Il prefisso "seg-" li tiene fuori dall armamento.
                 symbols.add(
