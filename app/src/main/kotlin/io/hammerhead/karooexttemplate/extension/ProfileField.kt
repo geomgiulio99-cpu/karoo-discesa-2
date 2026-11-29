@@ -93,7 +93,7 @@ class DescentProfileType(
         val t = ext.tracker
         val seg = t.viewSeg
         if (seg == null) {
-            drawLapAvg(cv, w, h, t.lapAvgKmh)
+            drawLapAvg(cv, w, h, t.lapShownKmh())
             return
         }
         val hasKom = seg.komSec > 0.0

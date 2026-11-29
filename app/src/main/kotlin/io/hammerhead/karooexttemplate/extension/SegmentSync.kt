@@ -161,7 +161,7 @@ object SegmentSync {
                 // dalla stessa chiamata della curva: per le discese gia' in cache
                 // senza profilo si rifa' quella chiamata una volta sola.
                 if (budget && poly.isNotBlank() &&
-                    (curve.isBlank() || (isDescent && elev.isBlank()))) {
+                    (curve.isBlank() || elev.isBlank())) {
                     try {
                         val st = JSONObject(
                             apiGet("/segments/$id/streams?keys=distance,altitude&key_by_type=true", token)
@@ -170,7 +170,10 @@ object SegmentSync {
                         val aa = st.optJSONObject("altitude")?.optJSONArray("data")
                         val nc = buildCurve(dd, aa)
                         if (nc.isNotBlank()) curve = nc
-                        if (isDescent) elev = buildElev(dd, aa)
+                        // Profilo per tutti: col live Strava del Karoo spento anche le
+                        // salite usano il nostro campo.
+                        val ne = buildElev(dd, aa)
+                        if (ne.isNotBlank()) elev = ne
                         fetched++
                         Thread.sleep(250)
                     } catch (e: Exception) {
@@ -191,8 +194,7 @@ object SegmentSync {
                     nc.put("elev", elev)
                     cache.put(key, nc)
                 }
-                if (kom.isBlank() || poly.isBlank() || curve.isBlank() ||
-                    (isDescent && elev.isBlank())) missing++
+                if (kom.isBlank() || poly.isBlank() || curve.isBlank() || elev.isBlank()) missing++
 
                 // il segmento entra SEMPRE nella lista
                 val start = seg.getJSONArray("start_latlng")

@@ -16,6 +16,7 @@ import io.hammerhead.karooext.models.OnLocationChanged
 import io.hammerhead.karooext.models.OnNavigationState
 import io.hammerhead.karooext.models.OnStreamState
 import io.hammerhead.karooext.models.PlayBeepPattern
+import io.hammerhead.karooext.models.RideState
 import io.hammerhead.karooext.models.ShowPolyline
 import io.hammerhead.karooext.models.ShowSymbols
 import io.hammerhead.karooext.models.StreamState
@@ -212,6 +213,26 @@ class DescentTracker(private val ext: TemplateExtension) {
     @Volatile var nearestDist = -1.0
     @Volatile var nearestName = ""
     @Volatile var lapAvgKmh = -1.0
+    /**
+     * Media "del giro" tenuta da noi: dall'ingresso nell'ultimo segmento, a GPS,
+     * solo mentre l'attivita' registra e si e' in movimento. Sostituisce il
+     * MarkLap, che apriva la videata dei giri sopra il campo all'ingresso.
+     */
+    @Volatile private var ownLap = false
+    @Volatile private var ownDist = 0.0
+    @Volatile private var ownSec = 0.0
+    @Volatile private var recording = true
+    private var odoLat = 0.0
+    private var odoLng = 0.0
+    private var odoMs = 0L
+    /** Live Strava del Karoo spento: le salite le prendiamo subito, senza attesa. */
+    @Volatile var nativeOff = false
+
+    /** Media mostrata fuori dal segmento: la nostra dal primo segmento, prima quella del Karoo. */
+    fun lapShownKmh(): Double =
+        if (ownLap && ownSec > 5.0) ownDist / ownSec * 3.6 else lapAvgKmh
+
+    private fun resetOwnLap() { ownLap = true; ownDist = 0.0; ownSec = 0.0 }
     @Volatile var simulating = false
     @Volatile var armedName: String? = null
 
@@ -260,11 +281,13 @@ class DescentTracker(private val ext: TemplateExtension) {
     private var segConsumer: String? = null
     private var lapConsumer: String? = null
     private var navConsumer: String? = null
+    private var rideConsumer: String? = null
 
     fun reload(context: Context) {
         try {
-            trackAll = context.getSharedPreferences("karoo_discesa", Context.MODE_PRIVATE)
-                .getBoolean("trackAll", true)
+            val pr = context.getSharedPreferences("karoo_discesa", Context.MODE_PRIVATE)
+            trackAll = pr.getBoolean("trackAll", true)
+            nativeOff = pr.getBoolean("nativeOff", false)
             descents = if (trackAll) readSegments(context) else readDescents(context)
             polyCache.clear()
         } catch (e: Exception) { }
@@ -358,6 +381,16 @@ class DescentTracker(private val ext: TemplateExtension) {
                 }
             } catch (e: Exception) { null }
         }
+        if (rideConsumer == null) {
+            rideConsumer = try {
+                ext.karooSystem.addConsumer { st: RideState ->
+                    recording = st is RideState.Recording
+                    // Attivita' nuova: la media torna quella del Karoo finche'
+                    // non si entra nel primo segmento.
+                    if (st is RideState.Idle) { ownLap = false; ownDist = 0.0; ownSec = 0.0 }
+                }
+            } catch (e: Exception) { null }
+        }
         if (navConsumer == null) {
             navConsumer = try {
                 ext.karooSystem.addConsumer { ev: OnNavigationState ->
@@ -395,6 +428,7 @@ class DescentTracker(private val ext: TemplateExtension) {
                         armedName?.let { cooldowns.remove(it) }
                     }
 
+                    ext.flushNotes()
                     Thread.sleep(1000)
                 } catch (e: Exception) { return@Thread }
             }
@@ -406,7 +440,8 @@ class DescentTracker(private val ext: TemplateExtension) {
         lapConsumer?.let { try { ext.karooSystem.removeConsumer(it) } catch (e: Exception) { } }
         segConsumer?.let { try { ext.karooSystem.removeConsumer(it) } catch (e: Exception) { } }
         navConsumer?.let { try { ext.karooSystem.removeConsumer(it) } catch (e: Exception) { } }
-        locConsumer = null; lapConsumer = null; navConsumer = null
+        rideConsumer?.let { try { ext.karooSystem.removeConsumer(it) } catch (e: Exception) { } }
+        locConsumer = null; lapConsumer = null; navConsumer = null; rideConsumer = null
     }
 
     private fun runSim(d: Descent) {
@@ -424,7 +459,6 @@ class DescentTracker(private val ext: TemplateExtension) {
         var sv = 0.0
         var init = false
         ext.beepStart()
-        ext.markLap()
 
         val speed = len / kom * 0.93
         viewSeg = d
@@ -515,11 +549,25 @@ class DescentTracker(private val ext: TemplateExtension) {
         return doubleArrayOf(bo, ba / total, total)
     }
 
+    /** Contachilometri della nostra media: solo in registrazione e in movimento. */
+    private fun odometer(lat: Double, lng: Double) {
+        val now = System.currentTimeMillis()
+        if (odoMs > 0L) {
+            val dt = (now - odoMs) / 1000.0
+            val d = haversine(odoLat, odoLng, lat, lng)
+            if (recording && ownLap && dt > 0.0 && dt <= 10.0) {
+                val v = d / dt
+                if (v > 1.0 && v < 35.0) { ownDist += d; ownSec += dt }
+            }
+        }
+        odoLat = lat; odoLng = lng; odoMs = now
+    }
+
     private fun checkApproach(list: List<Descent>, lat: Double, lng: Double, now: Long) {
         if (!haveLast) return
         for (d in list) {
             // Sui non-discesa l'avviso di avvicinamento lo da' gia' il nativo.
-            if (d.lengthM <= 0.0 || !d.isDescent) continue
+            if (d.lengthM <= 0.0 || (!d.isDescent && !nativeOff)) continue
             val dd = haversine(lat, lng, d.lat, d.lng)
             if (dd > APPROACH_RADIUS || dd < 50.0) continue
             if (dd >= haversine(lastLat, lastLng, d.lat, d.lng)) continue
@@ -538,6 +586,7 @@ class DescentTracker(private val ext: TemplateExtension) {
     }
 
     private fun onLoc(lat: Double, lng: Double) {
+        odometer(lat, lng)
         if (simulating) return
         val list = descents
         if (list.isEmpty()) return
@@ -625,8 +674,8 @@ class DescentTracker(private val ext: TemplateExtension) {
                 provisional = false
                 active = true
                 viewSeg = c
+                resetOwnLap()
                 ext.beepStart()
-                ext.markLap()
             }
         }
 
@@ -772,7 +821,6 @@ class DescentTracker(private val ext: TemplateExtension) {
         viewFrac = joinFrac
         viewElapsed = 0.0
         // I non-discesa partono provvisori: il profilo compare solo se subentriamo.
-        viewSeg = if (d.isDescent) d else null
         startMs = System.currentTimeMillis()
         hookMs = startMs
         confirmed = false
@@ -784,7 +832,11 @@ class DescentTracker(private val ext: TemplateExtension) {
         prevLng = lng
         // Un segmento non in discesa potrebbe essere fra i 200 che gestisce
         // Hammerhead: si parte muti e invisibili, il tempo intanto corre.
-        provisional = !d.isDescent
+        // Col live Strava del Karoo spento non c'e' nessuno a cui cedere: si
+        // parte subito anche sulle salite. Se il nativo si accendesse lo stesso,
+        // la ritirata muta resta attiva.
+        provisional = !d.isDescent && !nativeOff
+        viewSeg = if (!provisional) d else null
         active = !provisional
         holding = false
         delta = 0.0
@@ -793,10 +845,9 @@ class DescentTracker(private val ext: TemplateExtension) {
         komAvgText = if (d.komSec > 0) "%.1f".format(komAvgKmh(d)) else "--"
         myAvgText = "0.0"
         remainingText = fmtKm(polyLen - alongMax)
-        if (!provisional) {
-            ext.beepStart()
-            ext.markLap()
-        }
+        // Niente MarkLap: apriva la videata dei giri sopra il campo proprio
+        // all'ingresso. La media del giro la teniamo noi da qui.
+        if (!provisional) { resetOwnLap(); ext.beepStart() }
     }
 
     private fun finish(elapsed: Double) {
@@ -968,7 +1019,31 @@ class TemplateExtension : KarooExtension("template-id", "1.0") {
         }.start()
     }
 
+    private val pendingNotes = ArrayList<Pair<String, String>>()
+
+    /**
+     * Notifiche: mai sopra il campo mentre si e' in un segmento o nei 15 s del
+     * risultato. Vengono tenute da parte e mandate appena si esce.
+     */
     fun notifyUser(header: String, msg: String) {
+        val t = tracker
+        if (t.active || t.holding) {
+            synchronized(pendingNotes) { pendingNotes.add(Pair(header, msg)) }
+            return
+        }
+        sendNote(header, msg)
+    }
+
+    fun flushNotes() {
+        val t = tracker
+        if (t.active || t.holding) return
+        val list = synchronized(pendingNotes) {
+            val l = ArrayList(pendingNotes); pendingNotes.clear(); l
+        }
+        for (n in list) sendNote(n.first, n.second)
+    }
+
+    private fun sendNote(header: String, msg: String) {
         try {
             karooSystem.dispatch(
                 SystemNotification(
@@ -1132,7 +1207,7 @@ class DescentDeltaType(
                 try {
                     val t = ext.tracker
                     val v = if (t.active || t.holding) t.delta
-                    else if (t.lapAvgKmh >= 0) t.lapAvgKmh else 0.0
+                    else if (t.lapShownKmh() >= 0) t.lapShownKmh() else 0.0
                     emitter.onNext(
                         StreamState.Streaming(
                             DataPoint(dataTypeId, mapOf(DataType.Field.SINGLE to v))
@@ -1167,7 +1242,7 @@ class DescentDeltaType(
                         rv.setTextColor(R.id.field_delta_value, color)
                     } else {
                         rv.setViewVisibility(R.id.field_left, View.GONE)
-                        val lap = t.lapAvgKmh
+                        val lap = t.lapShownKmh()
                         rv.setTextViewText(
                             R.id.field_delta_value,
                             if (lap >= 0) "%.1f".format(lap) else "--"

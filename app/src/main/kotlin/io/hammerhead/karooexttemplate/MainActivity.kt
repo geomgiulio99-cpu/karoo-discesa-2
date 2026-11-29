@@ -65,6 +65,20 @@ class MainActivity : ComponentActivity() {
             allBtn.text = trackAllLabel()
             render()
         }
+        val nativeBtn = Button(this)
+        nativeBtn.textSize = 12f
+        nativeBtn.isAllCaps = false
+        nativeBtn.text = nativeLabel()
+        nativeBtn.setOnClickListener {
+            val off = !prefs().getBoolean("nativeOff", false)
+            val ed = prefs().edit().putBoolean("nativeOff", off)
+            // Senza il nativo le salite le prendiamo noi: vanno tracciate.
+            if (off) ed.putBoolean("trackAll", true)
+            ed.apply()
+            nativeBtn.text = nativeLabel()
+            allBtn.text = trackAllLabel()
+            render()
+        }
         val hint = TextView(this).apply {
             textSize = 13f
             setPadding(0, 20, 0, 6)
@@ -77,6 +91,7 @@ class MainActivity : ComponentActivity() {
         col.addView(simBtn)
         col.addView(disarmBtn)
         col.addView(allBtn)
+        col.addView(nativeBtn)
         col.addView(hint)
         col.addView(listBox)
 
@@ -126,6 +141,15 @@ class MainActivity : ComponentActivity() {
     private fun trackAllLabel() =
         if (trackAllOn()) "Salite e pianeggianti: TRACCIATE (se il nativo non le prende)"
         else "Salite e pianeggianti: SOLO SULLA MAPPA"
+
+    /**
+     * Da accendere dopo aver spento "Strava Live Segment" nelle impostazioni del
+     * Karoo: le salite partono subito col nostro campo, senza aspettare il nativo.
+     */
+    private fun nativeLabel() =
+        if (prefs().getBoolean("nativeOff", false))
+            "Live Strava del Karoo: SPENTO (salite col nostro profilo)"
+        else "Live Strava del Karoo: ACCESO (salite al nativo)"
 
     private fun startSim() {
         val list = readDescents(applicationContext)
