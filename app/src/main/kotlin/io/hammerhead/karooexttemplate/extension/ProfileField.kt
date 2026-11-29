@@ -100,6 +100,41 @@ class DescentProfileType(
         val ghost = if (hasKom) komFracAt(seg, t.viewJoin, t.viewElapsed) else -1.0
         drawProfile(cv, w, h, seg.elev, seg.lengthM, t.viewFrac, ghost,
             if (hasKom && t.deltaText != "--") t.delta else Double.NaN, t.viewElapsed)
+        // Segmento finito: per i 15 s del risultato, riquadro col verdetto.
+        if (t.holding && !t.active && hasKom && t.deltaText != "--") {
+            drawResult(cv, w, h, t.delta, seg.komSec)
+        }
+    }
+
+    /** Risultato finale: distacco in grande, sotto il proprio tempo e quello del KOM. */
+    private fun drawResult(cv: Canvas, w: Int, h: Int, delta: Double, komSec: Double) {
+        val win = delta < 0.0
+        val ts = Math.min(h * 0.13f, w * 0.062f)
+        val bw = w * 0.78f
+        val bh = h * 0.72f
+        val l = (w - bw) / 2f
+        val t = (h - bh) / 2f
+        val box = Paint(Paint.ANTI_ALIAS_FLAG)
+        box.color = INK
+        cv.drawRoundRect(l - 3f, t - 3f, l + bw + 3f, t + bh + 3f, ts, ts, box)
+        box.color = if (win) WIN else LOSE
+        cv.drawRoundRect(l, t, l + bw, t + bh, ts, ts, box)
+        val p = Paint(Paint.ANTI_ALIAS_FLAG)
+        p.color = Color.WHITE
+        p.textAlign = Paint.Align.CENTER
+        p.typeface = Typeface.DEFAULT_BOLD
+        val cx = w / 2f
+        p.textSize = ts * 0.95f
+        cv.drawText(if (win) "NUOVO KOM" else "KOM NON PRESO", cx, t + bh * 0.25f, p)
+        val sec = Math.round(Math.abs(delta)).toInt()
+        val d = if (sec >= 60) String.format(java.util.Locale.US, "%d:%02d", sec / 60, sec % 60)
+                else "${sec}s"
+        p.textSize = ts * 2.1f
+        cv.drawText((if (win) "-" else "+") + d, cx, t + bh * 0.64f, p)
+        p.typeface = Typeface.DEFAULT
+        p.textSize = ts * 0.85f
+        val mine = komSec + delta
+        cv.drawText("Io " + fmtMinSec(mine) + "   KOM " + fmtMinSec(komSec), cx, t + bh * 0.9f, p)
     }
 
     /** Anteprima nell'editor delle pagine: un profilo d'esempio. */
@@ -363,6 +398,12 @@ fun kmNum(m: Double): String {
 fun fmtSeg(sec: Double): String {
     val s = if (sec < 0.0) 0 else Math.round(sec).toInt()
     return if (s < 60) "${s}s" else String.format(java.util.Locale.US, "%d:%02d", s / 60, s % 60)
+}
+
+/** Tempo sempre come m:ss, per il riquadro del risultato. */
+fun fmtMinSec(sec: Double): String {
+    val s = if (sec < 0.0) 0 else Math.round(sec).toInt()
+    return String.format(java.util.Locale.US, "%d:%02d", s / 60, s % 60)
 }
 
 /** Stessi gradini di colore del profilo salite del Karoo, sulla pendenza assoluta. */
