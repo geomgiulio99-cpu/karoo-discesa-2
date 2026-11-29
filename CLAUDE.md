@@ -184,3 +184,18 @@ Per collaudare in casa: avviare un'attività, aprire l'app, premere
 
 Se si modifica la struttura dei dati salvati, cancellare i dati dell'app e
 risincronizzare, altrimenti resta in uso la cache vecchia.
+
+- **La propria media si misura come quella del KOM:** metri ufficiali del
+  segmento (lunghezza Strava) diviso tempo. La media giro del Karoo usa la
+  distanza GPS, piu' lunga sulle strade tortuose: il 29/11/2026 su Tetti
+  Pietra Forata mostrava 35,2 km/h contro i 33,9 reali e il KOM sembrava preso.
+- **Niente aggancio prima della linea di partenza:** con la proiezione
+  schiacciata sul primo punto si agganciava fino a 40 m prima (`START_TOL`).
+
+## Campo "Profilo discesa"
+
+Campo grafico (`ProfileField.kt`): bitmap ridotta a 320 px di larghezza e
+allargata dall'ImageView. Quote in `elev` (101 punti), scaricate solo per le
+discese con la stessa chiamata `streams` della curva. Pendenza su finestra di
+~200 m, altrimenti i colori vengono a righine. Il cerchio giallo e' il KOM
+secondo il modello di ritmo (`komFracAt`).
