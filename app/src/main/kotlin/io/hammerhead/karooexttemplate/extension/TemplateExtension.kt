@@ -378,7 +378,10 @@ class DescentTracker(private val ext: TemplateExtension) {
                     if (s > 0 && s != lastSimSeen && System.currentTimeMillis() - s < 300000) {
                         lastSimSeen = s
                         val idx = p.getInt("simIdx", 0)
-                        val list = descents
+                        // L'app conta l'indice fra le sole discese (readDescents):
+                        // con "Salite e pianeggianti" acceso descents contiene tutti
+                        // i segmenti e lo stesso indice puntava a un altro segmento.
+                        val list = descents.filter { it.isDescent }
                         if (idx in list.indices) {
                             val d = list[idx]
                             Thread { runSim(d) }.start()
