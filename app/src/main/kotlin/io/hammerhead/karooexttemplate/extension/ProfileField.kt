@@ -184,9 +184,10 @@ class DescentProfileType(
         txt.textSize = ts
         txt.color = INK
 
-        val rowH = ts * 1.9f
+        // Riga del distacco alta: in discesa va letta con un'occhiata.
+        val rowH = ts * 3.0f
         val textY = h - ts * 0.45f
-        val top = rowH + ts * 1.3f
+        val top = rowH + ts * 0.9f
         val bottom = h - ts * 1.9f
         val finishX = w - ts * 0.9f
 
@@ -252,7 +253,7 @@ class DescentProfileType(
         drawMe(cv, meX, meY, r)
 
         // Riga in alto: io al centro, il KOM a destra se davanti, a sinistra se dietro.
-        val cy = rowH / 2f + ts * 0.15f
+        val cy = rowH / 2f + ts * 0.1f
         val cx = w / 2f
         drawMe(cv, cx, cy, r)
         if (!delta.isNaN()) {
@@ -260,19 +261,26 @@ class DescentProfileType(
             val s = if (sec >= 60) String.format(java.util.Locale.US, "%d:%02d", sec / 60, sec % 60)
                     else "${sec}s"
             val ahead = delta > 0.0 // il KOM e' davanti
-            val pillH = r * 2.3f
-            val gap = r * 1.9f
+            val pillH = rowH * 0.88f
+            val gap = r * 1.6f
             val pill = Paint(Paint.ANTI_ALIAS_FLAG)
             // Verde se sono in vantaggio sul KOM, rosso se sono in ritardo.
             pill.color = if (ahead) LOSE else WIN
             val l = if (ahead) cx + gap else r * 0.4f
             val rr = if (ahead) w - r * 0.4f else cx - gap
             cv.drawRoundRect(l, cy - pillH / 2, rr, cy + pillH / 2, pillH / 2, pillH / 2, pill)
-            drawKomBadge(cv, l + pillH / 2, cy, r)
+            drawKomBadge(cv, l + pillH / 2, cy, pillH * 0.36f)
             txt.textAlign = Paint.Align.RIGHT
             txt.typeface = Typeface.DEFAULT_BOLD
             txt.color = Color.WHITE
-            cv.drawText(if (ahead) "$s→" else "$s←", rr - pillH * 0.35f, cy + ts * 0.36f, txt)
+            // Il numero riempie la pastiglia; si restringe solo se non ci sta.
+            val label = if (ahead) "$s→" else "$s←"
+            val room = (rr - pillH * 0.25f) - (l + pillH * 0.95f)
+            txt.textSize = pillH * 0.78f
+            val lw = txt.measureText(label)
+            if (lw > room && lw > 0f) txt.textSize *= room / lw
+            cv.drawText(label, rr - pillH * 0.25f, cy + txt.textSize * 0.36f, txt)
+            txt.textSize = ts
             txt.typeface = Typeface.DEFAULT
             txt.color = INK
         }
