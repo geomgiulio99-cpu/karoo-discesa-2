@@ -34,6 +34,11 @@ class DescentProfileType(
 
     companion object {
         const val PROFILE_MAX_W = 320
+        // Colori presi dalla schermata del live segment nativo del Karoo 3.
+        val ORANGE = 0xFFF7891F.toInt()
+        val PEACH = 0xFFFCB98C.toInt()
+        val YELLOW = 0xFFFFE629.toInt()
+        val INK = 0xFF111111.toInt()
     }
 
     override fun startStream(emitter: Emitter<StreamState>) {
@@ -89,10 +94,10 @@ class DescentProfileType(
             drawIdle(cv, w, h, t.nearestName, t.nearestDist)
             return
         }
-        val ghost = if (seg.komSec > 0.0) komFracAt(seg, t.viewJoin, t.viewElapsed) else -1.0
-        val delta = if (seg.komSec > 0.0 && t.deltaText != "--") t.deltaText else ""
-        drawProfile(cv, w, h, seg.elev, seg.lengthM, t.viewFrac, ghost, delta, t.ahead,
-            t.komAvgText, t.myAvgText)
+        val hasKom = seg.komSec > 0.0
+        val ghost = if (hasKom) komFracAt(seg, t.viewJoin, t.viewElapsed) else -1.0
+        drawProfile(cv, w, h, seg.elev, seg.lengthM, t.viewFrac, ghost,
+            if (hasKom && t.deltaText != "--") t.delta else Double.NaN, t.viewElapsed)
     }
 
     /** Anteprima nell'editor delle pagine: un profilo d'esempio. */
@@ -101,7 +106,7 @@ class DescentProfileType(
             val x = i / 100.0
             550.0 - 180.0 * x - 12.0 * Math.sin(x * 9.0) + 8.0 * Math.cos(x * 23.0)
         }
-        drawProfile(cv, w, h, e, 3400.0, 0.42, 0.47, "-3", true, "34.2", "34.6")
+        drawProfile(cv, w, h, e, 3400.0, 0.42, 0.47, 9.0, 52.0)
     }
 
     private fun drawIdle(cv: Canvas, w: Int, h: Int, name: String, dist: Double) {
@@ -123,131 +128,176 @@ class DescentProfileType(
         cv.drawText(fmtKm(dist) + " km", w / 2f, h * 0.80f, p)
     }
 
+    /**
+     * Stessa impaginazione del live segment nativo del Karoo 3: fondo arancio,
+     * profilo pieno color pesca con bordo nero, parte gia' fatta in giallo fino
+     * al proprio segnalino, traguardo a scacchi. In alto il proprio pallino al
+     * centro e la pastiglia del KOM a destra se e' davanti ("9s ->"), a sinistra
+     * se e' dietro ("13s <-"). In basso km fatti, tempo nel segmento, km che
+     * mancano.
+     */
     private fun drawProfile(
         cv: Canvas, w: Int, h: Int, elev: DoubleArray, lengthM: Double,
-        frac: Double, ghost: Double, delta: String, ahead: Boolean,
-        komAvg: String, myAvg: String
+        frac: Double, ghost: Double, delta: Double, elapsed: Double
     ) {
-        cv.drawColor(Color.BLACK)
-        val txt = Paint(Paint.ANTI_ALIAS_FLAG)
-        val ts = Math.min(h * 0.16f, w * 0.07f)
-        txt.textSize = ts
-        val top = ts * 1.55f
-        val bottom = h - 2f
         val f = clamp(frac)
-        val base = ts * 1.15f
+        cv.drawColor(ORANGE)
+        val ts = Math.min(h * 0.13f, w * 0.062f)
+        val txt = Paint(Paint.ANTI_ALIAS_FLAG)
+        txt.textSize = ts
+        txt.color = INK
 
-        // Riga in alto, gli stessi numeri del campo Distacco KOM:
-        // media del KOM (bianco), propria media (azzurro), distacco (verde/rosso).
-        txt.textAlign = Paint.Align.LEFT
-        txt.color = Color.WHITE
-        cv.drawText("KOM $komAvg", 2f, base, txt)
-        txt.color = 0xFF4FC3F7.toInt()
-        cv.drawText("Io $myAvg", w * 0.37f, base, txt)
-        if (delta.isNotEmpty()) {
-            txt.textAlign = Paint.Align.RIGHT
-            txt.typeface = Typeface.DEFAULT_BOLD
-            txt.textSize = ts * 1.25f
-            txt.color = if (ahead) 0xFF33CC33.toInt() else 0xFFFF4444.toInt()
-            cv.drawText(delta, w - 2f, base + ts * 0.1f, txt)
-            txt.typeface = Typeface.DEFAULT
-            txt.textSize = ts
-        }
-        val remKm = fmtKm(lengthM * (1.0 - f)) + " km"
-        val remDrop = if (elev.size >= 2) "-" + Math.round(remainingDrop(elev, f)) + " m" else ""
+        val rowH = ts * 1.9f
+        val textY = h - ts * 0.45f
+        val top = rowH + ts * 1.3f
+        val bottom = h - ts * 1.9f
+        val finishX = w - ts * 0.9f
 
-        if (elev.size < 2) {
-            // Profilo non ancora scaricato: barra di avanzamento al suo posto.
-            val p = Paint()
-            p.color = 0xFF333333.toInt()
-            val y = (top + bottom) / 2f
-            cv.drawRect(0f, y - 6f, w.toFloat(), y + 6f, p)
-            p.color = 0xFFFF9800.toInt()
-            cv.drawRect(0f, y - 6f, (w * f).toFloat(), y + 6f, p)
-            txt.color = 0xFF888888.toInt()
-            txt.textAlign = Paint.Align.CENTER
-            txt.textSize = ts * 0.8f
-            cv.drawText("profilo in arrivo con la prossima sincronizzazione", w / 2f, bottom - 2f, txt)
-            txt.textAlign = Paint.Align.RIGHT
-            txt.color = 0xFFDDDDDD.toInt()
-            cv.drawText(remKm, w - 3f, top + ts * 0.8f, txt)
-            drawMarker(cv, (w * f).toFloat(), y, h)
-            return
-        }
-
-        var lo = elev[0]; var hi = elev[0]
-        for (v in elev) { if (v < lo) lo = v; if (v > hi) hi = v }
-        // Mai schiacciare un profilo quasi piatto su tutta l'altezza.
+        // Profilo: se manca la quota, una retta in discesa al suo posto.
+        val e = if (elev.size >= 2) elev else doubleArrayOf(1.0, 0.0)
+        var lo = e[0]; var hi = e[0]
+        for (v in e) { if (v < lo) lo = v; if (v > hi) hi = v }
         if (hi - lo < 30.0) { val m = (hi + lo) / 2; lo = m - 15.0; hi = m + 15.0 }
-        val pad = (hi - lo) * 0.08
-        lo -= pad; hi += pad
-        val n = elev.size
-        fun xAt(i: Int) = (w - 1f) * i / (n - 1)
+        val n = e.size
+        fun xAtF(fr: Double) = finishX * fr.toFloat()
         fun yAt(v: Double) = (bottom - (bottom - top) * ((v - lo) / (hi - lo))).toFloat()
-
-        val stepM = if (lengthM > 0.0) lengthM / (n - 1) else 34.0
-        val posX = (w - 1f) * f.toFloat()
-        val fill = Paint()
-        fill.style = Paint.Style.FILL
-        // Pendenza su una finestra di ~200 m: tratto per tratto (passo ~1% della
-        // lunghezza) il rumore dell'altimetria Strava faceva un arcobaleno a
-        // righine. Cosi' i colori vengono a blocchi, come sul profilo salite.
-        val half = Math.max(1, Math.round(100.0 / stepM).toInt())
-        for (i in 0 until n - 1) {
-            val a = Math.max(0, i - half + 1)
-            val b = Math.min(n - 1, i + half)
-            val g = Math.abs(elev[b] - elev[a]) / (stepM * (b - a)) * 100.0
-            var c = gradeColor(g)
-            val x0 = xAt(i); val x1 = xAt(i + 1)
-            // Il tratto gia' percorso si spegne, come sul profilo delle salite.
-            if (x1 <= posX) c = dim(c)
-            fill.color = c
-            val path = Path()
-            path.moveTo(x0, bottom)
-            path.lineTo(x0, yAt(elev[i]))
-            path.lineTo(x1 + 0.6f, yAt(elev[i + 1]))
-            path.lineTo(x1 + 0.6f, bottom)
-            path.close()
-            cv.drawPath(path, fill)
-        }
-        val line = Paint(Paint.ANTI_ALIAS_FLAG)
-        line.color = Color.WHITE
-        line.style = Paint.Style.STROKE
-        line.strokeWidth = Math.max(1.5f, h / 90f)
         val outline = Path()
-        outline.moveTo(xAt(0), yAt(elev[0]))
-        for (i in 1 until n) outline.lineTo(xAt(i), yAt(elev[i]))
+        outline.moveTo(0f, yAt(e[0]))
+        for (i in 0 until n) outline.lineTo(xAtF(i.toDouble() / (n - 1)), yAt(e[i]))
+        outline.lineTo(w.toFloat(), yAt(e[n - 1]))
+        val area = Path(outline)
+        area.lineTo(w.toFloat(), h.toFloat())
+        area.lineTo(0f, h.toFloat())
+        area.close()
+        val fill = Paint(Paint.ANTI_ALIAS_FLAG)
+        fill.color = PEACH
+        cv.drawPath(area, fill)
+
+        // Parte gia' fatta in giallo, fino alla propria posizione.
+        val meX = xAtF(f)
+        cv.save()
+        cv.clipRect(0f, 0f, meX, h.toFloat())
+        fill.color = YELLOW
+        cv.drawPath(area, fill)
+        cv.restore()
+
+        val line = Paint(Paint.ANTI_ALIAS_FLAG)
+        line.color = INK
+        line.style = Paint.Style.STROKE
+        line.strokeWidth = Math.max(2f, h / 70f)
+        line.strokeJoin = Paint.Join.ROUND
         cv.drawPath(outline, line)
 
-        // Fantasma del KOM: dove sarebbe il recordman allo stesso tempo.
-        if (ghost in 0.0..1.0) {
-            val gx = (w - 1f) * ghost.toFloat()
-            val gy = yAt(elevAt(elev, ghost))
-            val gp = Paint(Paint.ANTI_ALIAS_FLAG)
-            gp.color = 0xFFFFD600.toInt()
-            gp.style = Paint.Style.STROKE
-            gp.strokeWidth = Math.max(2f, h / 60f)
-            cv.drawCircle(gx, gy, Math.max(4f, h / 22f), gp)
+        // Traguardo a scacchi.
+        val sq = Math.max(3f, h / 45f)
+        val chk = Paint()
+        var yy = rowH + ts * 0.4f
+        var k = 0
+        while (yy < bottom + sq) {
+            chk.color = if (k % 2 == 0) INK else Color.WHITE
+            cv.drawRect(finishX - sq, yy, finishX, yy + sq, chk)
+            chk.color = if (k % 2 == 0) Color.WHITE else INK
+            cv.drawRect(finishX, yy, finishX + sq, yy + sq, chk)
+            yy += sq; k++
         }
-        drawMarker(cv, posX, yAt(elevAt(elev, f)), h)
 
-        // Km e metri che mancano nell'angolo in alto a destra del grafico: in
-        // discesa il profilo scende verso destra, quindi li' e' sempre vuoto.
-        txt.textAlign = Paint.Align.RIGHT
-        txt.textSize = ts * 0.9f
-        txt.color = 0xFFDDDDDD.toInt()
-        cv.drawText(remKm, w - 3f, top + ts * 0.95f, txt)
-        txt.color = 0xFFAAAAAA.toInt()
-        cv.drawText(remDrop, w - 3f, top + ts * 1.95f, txt)
+        // Segnalini sul profilo: il KOM sopra la linea, io con l'asta.
+        val r = Math.max(6f, ts * 0.62f)
+        if (ghost in 0.0..1.0) {
+            val gx = xAtF(ghost)
+            drawKomBadge(cv, gx, yAt(elevAt(e, ghost)) - r * 1.6f, r)
+        }
+        val meY = yAt(elevAt(e, f))
+        val pole = Paint(Paint.ANTI_ALIAS_FLAG)
+        pole.color = INK
+        pole.strokeWidth = Math.max(2f, h / 80f)
+        cv.drawLine(meX, meY, meX, h.toFloat(), pole)
+        drawMe(cv, meX, meY, r)
+
+        // Riga in alto: io al centro, il KOM a destra se davanti, a sinistra se dietro.
+        val cy = rowH / 2f + ts * 0.15f
+        val cx = w / 2f
+        drawMe(cv, cx, cy, r)
+        if (!delta.isNaN()) {
+            val sec = Math.round(Math.abs(delta)).toInt()
+            val s = if (sec >= 60) String.format(java.util.Locale.US, "%d:%02d", sec / 60, sec % 60)
+                    else "${sec}s"
+            val ahead = delta > 0.0 // il KOM e' davanti
+            val pillH = r * 2.3f
+            val gap = r * 1.9f
+            val pill = Paint(Paint.ANTI_ALIAS_FLAG)
+            pill.color = PEACH
+            val l = if (ahead) cx + gap else r * 0.4f
+            val rr = if (ahead) w - r * 0.4f else cx - gap
+            cv.drawRoundRect(l, cy - pillH / 2, rr, cy + pillH / 2, pillH / 2, pillH / 2, pill)
+            drawKomBadge(cv, l + pillH / 2, cy, r)
+            txt.textAlign = Paint.Align.RIGHT
+            cv.drawText(if (ahead) "$s→" else "$s←", rr - pillH * 0.35f, cy + ts * 0.36f, txt)
+        }
+
+        // In basso: km fatti, tempo nel segmento, km che mancano.
+        txt.textAlign = Paint.Align.LEFT
+        drawKm(cv, txt, kmNum(lengthM * f), ts * 0.3f, textY, ts, false)
+        val tt = fmtSeg(elapsed)
+        txt.textSize = ts
+        val pillW = txt.measureText(tt) + ts * 1.1f
+        val pillH = ts * 1.4f
+        val pb = Paint(Paint.ANTI_ALIAS_FLAG)
+        pb.color = INK
+        val pcy = textY - ts * 0.36f
+        cv.drawRoundRect(cx - pillW / 2, pcy - pillH / 2, cx + pillW / 2, pcy + pillH / 2,
+            pillH / 2, pillH / 2, pb)
+        txt.color = Color.WHITE
+        txt.textAlign = Paint.Align.CENTER
+        cv.drawText(tt, cx, textY, txt)
+        txt.color = INK
+        drawKm(cv, txt, "-" + kmNum(lengthM * (1.0 - f)), w - ts * 0.3f, textY, ts, true)
     }
 
-    private fun drawMarker(cv: Canvas, x: Float, y: Float, h: Int) {
-        val r = Math.max(4f, h / 18f)
+    /** Numero grande e "KM" piccolo accanto, come nel nativo. */
+    private fun drawKm(cv: Canvas, p: Paint, num: String, x: Float, y: Float, ts: Float, alignRight: Boolean) {
+        p.textAlign = Paint.Align.LEFT
+        p.textSize = ts * 1.15f
+        val nw = p.measureText(num)
+        p.textSize = ts * 0.7f
+        val kw = p.measureText("KM")
+        val x0 = if (alignRight) x - nw - kw else x
+        p.textSize = ts * 1.15f
+        cv.drawText(num, x0, y, p)
+        p.textSize = ts * 0.7f
+        cv.drawText("KM", x0 + nw, y, p)
+        p.textSize = ts
+    }
+
+    /** Il proprio segnalino: pallino giallo con anello nero. */
+    private fun drawMe(cv: Canvas, x: Float, y: Float, r: Float) {
         val p = Paint(Paint.ANTI_ALIAS_FLAG)
-        p.color = Color.BLACK
-        cv.drawCircle(x, y, r + 2f, p)
-        p.color = 0xFF4FC3F7.toInt()
+        p.color = INK
         cv.drawCircle(x, y, r, p)
+        p.color = YELLOW
+        cv.drawCircle(x, y, r * 0.55f, p)
+    }
+
+    /** Il segnalino del KOM: tondo nero con la corona bianca. */
+    private fun drawKomBadge(cv: Canvas, x: Float, y: Float, r: Float) {
+        val p = Paint(Paint.ANTI_ALIAS_FLAG)
+        p.color = INK
+        cv.drawCircle(x, y, r, p)
+        val c = Path()
+        val cw = r * 1.15f
+        val ch = r * 0.75f
+        val l = x - cw / 2; val rr = x + cw / 2
+        val b = y + ch / 2; val t = y - ch / 2
+        c.moveTo(l, b)
+        c.lineTo(l, t)
+        c.lineTo(l + cw * 0.27f, y - ch * 0.05f)
+        c.lineTo(x, t - ch * 0.2f)
+        c.lineTo(rr - cw * 0.27f, y - ch * 0.05f)
+        c.lineTo(rr, t)
+        c.lineTo(rr, b)
+        c.close()
+        p.color = Color.WHITE
+        cv.drawPath(c, p)
     }
 
     private fun ellipsize(s: String, p: Paint, maxW: Float): String {
@@ -293,6 +343,19 @@ fun komFracAt(d: Descent, join: Double, elapsed: Double): Double {
         if (expectedFrac(d.curve, mid) < target) lo = mid else hi = mid
     }
     return (lo + hi) / 2
+}
+
+/** Km come nel nativo: ".56" sotto il chilometro, "2.19" sopra. */
+fun kmNum(m: Double): String {
+    val km = if (m < 0.0) 0.0 else m / 1000.0
+    val t = String.format(java.util.Locale.US, "%.2f", km)
+    return if (t.startsWith("0.")) t.substring(1) else t
+}
+
+/** Tempo nel segmento come nel nativo: "52s", poi "1:05". */
+fun fmtSeg(sec: Double): String {
+    val s = if (sec < 0.0) 0 else Math.round(sec).toInt()
+    return if (s < 60) "${s}s" else String.format(java.util.Locale.US, "%d:%02d", s / 60, s % 60)
 }
 
 /** Stessi gradini di colore del profilo salite del Karoo, sulla pendenza assoluta. */
