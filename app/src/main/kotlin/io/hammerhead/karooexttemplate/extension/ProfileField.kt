@@ -39,6 +39,8 @@ class DescentProfileType(
         val PEACH = 0xFFFCB98C.toInt()
         val YELLOW = 0xFFFFE629.toInt()
         val INK = 0xFF111111.toInt()
+        val WIN = 0xFF1E9E3A.toInt()
+        val LOSE = 0xFFD32F2F.toInt()
     }
 
     override fun startStream(emitter: Emitter<StreamState>) {
@@ -226,13 +228,18 @@ class DescentProfileType(
             val pillH = r * 2.3f
             val gap = r * 1.9f
             val pill = Paint(Paint.ANTI_ALIAS_FLAG)
-            pill.color = PEACH
+            // Verde se sono in vantaggio sul KOM, rosso se sono in ritardo.
+            pill.color = if (ahead) LOSE else WIN
             val l = if (ahead) cx + gap else r * 0.4f
             val rr = if (ahead) w - r * 0.4f else cx - gap
             cv.drawRoundRect(l, cy - pillH / 2, rr, cy + pillH / 2, pillH / 2, pillH / 2, pill)
             drawKomBadge(cv, l + pillH / 2, cy, r)
             txt.textAlign = Paint.Align.RIGHT
+            txt.typeface = Typeface.DEFAULT_BOLD
+            txt.color = Color.WHITE
             cv.drawText(if (ahead) "$s→" else "$s←", rr - pillH * 0.35f, cy + ts * 0.36f, txt)
+            txt.typeface = Typeface.DEFAULT
+            txt.color = INK
         }
 
         // In basso: km fatti, tempo nel segmento, km che mancano.
