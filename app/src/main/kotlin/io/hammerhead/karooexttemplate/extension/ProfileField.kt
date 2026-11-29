@@ -182,8 +182,14 @@ class DescentProfileType(
         val posX = (w - 1f) * f.toFloat()
         val fill = Paint()
         fill.style = Paint.Style.FILL
+        // Pendenza su una finestra di ~200 m: tratto per tratto (passo ~1% della
+        // lunghezza) il rumore dell'altimetria Strava faceva un arcobaleno a
+        // righine. Cosi' i colori vengono a blocchi, come sul profilo salite.
+        val half = Math.max(1, Math.round(100.0 / stepM).toInt())
         for (i in 0 until n - 1) {
-            val g = Math.abs(elev[i + 1] - elev[i]) / stepM * 100.0
+            val a = Math.max(0, i - half + 1)
+            val b = Math.min(n - 1, i + half)
+            val g = Math.abs(elev[b] - elev[a]) / (stepM * (b - a)) * 100.0
             var c = gradeColor(g)
             val x0 = xAt(i); val x1 = xAt(i + 1)
             // Il tratto gia' percorso si spegne, come sul profilo delle salite.
