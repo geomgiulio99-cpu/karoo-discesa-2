@@ -415,10 +415,12 @@ class DescentTracker(private val ext: TemplateExtension) {
                         // con "Salite e pianeggianti" acceso descents contiene tutti
                         // i segmenti e lo stesso indice puntava a un altro segmento.
                         val list = descents.filter { it.isDescent }
-                        if (idx in list.indices) {
-                            val d = list[idx]
-                            Thread { runSim(d) }.start()
-                        }
+                        // SIMULA SALITA passa il nome: si cerca fra tutti i segmenti.
+                        val nm = p.getString("simName", null)
+                        val byName = if (nm == null) null
+                            else readSegments(context).firstOrNull { it.name == nm }
+                        val d = byName ?: (if (idx in list.indices) list[idx] else null)
+                        if (d != null) Thread { runSim(d) }.start()
                     }
 
                     val a = p.getLong("armedAt", 0L)

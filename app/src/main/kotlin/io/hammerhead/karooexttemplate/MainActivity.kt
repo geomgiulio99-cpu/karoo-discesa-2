@@ -51,6 +51,10 @@ class MainActivity : ComponentActivity() {
             text = "SIMULA DISCESA"
             setOnClickListener { startSim() }
         }
+        val simUpBtn = Button(this).apply {
+            text = "SIMULA SALITA"
+            setOnClickListener { startSimUp() }
+        }
         val disarmBtn = Button(this).apply {
             text = "ANNULLA SEGMENTO ARMATO"
             textSize = 12f
@@ -89,6 +93,7 @@ class MainActivity : ComponentActivity() {
 
         col.addView(output)
         col.addView(simBtn)
+        col.addView(simUpBtn)
         col.addView(disarmBtn)
         col.addView(allBtn)
         col.addView(nativeBtn)
@@ -168,9 +173,30 @@ class MainActivity : ComponentActivity() {
         }
         prefs().edit()
             .putInt("simIdx", idx)
+            .remove("simName")
             .putLong("simStart", System.currentTimeMillis())
             .apply()
         status = "Simulazione avviata su:\n${list[idx].name}"
+        render()
+    }
+
+    /** Simula la salita piu' vicina che abbia profilo e KOM (la prima, senza GPS). */
+    private fun startSimUp() {
+        val ups = readSegments(applicationContext).filter {
+            !it.isDescent && it.elev.size > 1 && it.komSec > 0 && it.lengthM > 300
+        }
+        if (ups.isEmpty()) {
+            status = "Nessuna salita con profilo: sincronizza prima."
+            render(); return
+        }
+        val loc = lastLoc
+        val d = if (loc == null) ups[0]
+            else ups.minByOrNull { haversine(loc.latitude, loc.longitude, it.lat, it.lng) } ?: ups[0]
+        prefs().edit()
+            .putString("simName", d.name)
+            .putLong("simStart", System.currentTimeMillis())
+            .apply()
+        status = "Simulazione salita su:\n${d.name}"
         render()
     }
 
