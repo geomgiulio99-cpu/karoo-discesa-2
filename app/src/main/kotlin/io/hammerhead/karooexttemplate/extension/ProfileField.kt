@@ -91,7 +91,8 @@ class DescentProfileType(
         }
         val ghost = if (seg.komSec > 0.0) komFracAt(seg, t.viewJoin, t.viewElapsed) else -1.0
         val delta = if (seg.komSec > 0.0 && t.deltaText != "--") t.deltaText else ""
-        drawProfile(cv, w, h, seg.elev, seg.lengthM, t.viewFrac, ghost, delta, t.ahead)
+        drawProfile(cv, w, h, seg.elev, seg.lengthM, t.viewFrac, ghost, delta, t.ahead,
+            t.komAvgText, t.myAvgText)
     }
 
     /** Anteprima nell'editor delle pagine: un profilo d'esempio. */
@@ -100,7 +101,7 @@ class DescentProfileType(
             val x = i / 100.0
             550.0 - 180.0 * x - 12.0 * Math.sin(x * 9.0) + 8.0 * Math.cos(x * 23.0)
         }
-        drawProfile(cv, w, h, e, 3400.0, 0.42, 0.47, "-3", true)
+        drawProfile(cv, w, h, e, 3400.0, 0.42, 0.47, "-3", true, "34.2", "34.6")
     }
 
     private fun drawIdle(cv: Canvas, w: Int, h: Int, name: String, dist: Double) {
@@ -124,33 +125,36 @@ class DescentProfileType(
 
     private fun drawProfile(
         cv: Canvas, w: Int, h: Int, elev: DoubleArray, lengthM: Double,
-        frac: Double, ghost: Double, delta: String, ahead: Boolean
+        frac: Double, ghost: Double, delta: String, ahead: Boolean,
+        komAvg: String, myAvg: String
     ) {
         cv.drawColor(Color.BLACK)
         val txt = Paint(Paint.ANTI_ALIAS_FLAG)
-        val ts = Math.min(h * 0.17f, w * 0.075f)
+        val ts = Math.min(h * 0.16f, w * 0.07f)
         txt.textSize = ts
-        val top = ts * 1.45f
+        val top = ts * 1.55f
         val bottom = h - 2f
         val f = clamp(frac)
+        val base = ts * 1.15f
 
-        // Riga di testo: km che mancano, metri da scendere, distacco.
-        val remKm = fmtKm(lengthM * (1.0 - f)) + " km"
-        txt.color = Color.WHITE
+        // Riga in alto, gli stessi numeri del campo Distacco KOM:
+        // media del KOM (bianco), propria media (azzurro), distacco (verde/rosso).
         txt.textAlign = Paint.Align.LEFT
-        cv.drawText(remKm, 2f, ts * 1.05f, txt)
-        if (elev.size >= 2) {
-            txt.color = 0xFFBBBBBB.toInt()
-            txt.textAlign = Paint.Align.CENTER
-            cv.drawText("-" + Math.round(remainingDrop(elev, f)) + " m", w * 0.52f, ts * 1.05f, txt)
-        }
+        txt.color = Color.WHITE
+        cv.drawText("KOM $komAvg", 2f, base, txt)
+        txt.color = 0xFF4FC3F7.toInt()
+        cv.drawText("Io $myAvg", w * 0.37f, base, txt)
         if (delta.isNotEmpty()) {
             txt.textAlign = Paint.Align.RIGHT
             txt.typeface = Typeface.DEFAULT_BOLD
+            txt.textSize = ts * 1.25f
             txt.color = if (ahead) 0xFF33CC33.toInt() else 0xFFFF4444.toInt()
-            cv.drawText(delta, w - 2f, ts * 1.05f, txt)
+            cv.drawText(delta, w - 2f, base + ts * 0.1f, txt)
             txt.typeface = Typeface.DEFAULT
+            txt.textSize = ts
         }
+        val remKm = fmtKm(lengthM * (1.0 - f)) + " km"
+        val remDrop = if (elev.size >= 2) "-" + Math.round(remainingDrop(elev, f)) + " m" else ""
 
         if (elev.size < 2) {
             // Profilo non ancora scaricato: barra di avanzamento al suo posto.
@@ -164,6 +168,9 @@ class DescentProfileType(
             txt.textAlign = Paint.Align.CENTER
             txt.textSize = ts * 0.8f
             cv.drawText("profilo in arrivo con la prossima sincronizzazione", w / 2f, bottom - 2f, txt)
+            txt.textAlign = Paint.Align.RIGHT
+            txt.color = 0xFFDDDDDD.toInt()
+            cv.drawText(remKm, w - 3f, top + ts * 0.8f, txt)
             drawMarker(cv, (w * f).toFloat(), y, h)
             return
         }
@@ -223,6 +230,15 @@ class DescentProfileType(
             cv.drawCircle(gx, gy, Math.max(4f, h / 22f), gp)
         }
         drawMarker(cv, posX, yAt(elevAt(elev, f)), h)
+
+        // Km e metri che mancano nell'angolo in alto a destra del grafico: in
+        // discesa il profilo scende verso destra, quindi li' e' sempre vuoto.
+        txt.textAlign = Paint.Align.RIGHT
+        txt.textSize = ts * 0.9f
+        txt.color = 0xFFDDDDDD.toInt()
+        cv.drawText(remKm, w - 3f, top + ts * 0.95f, txt)
+        txt.color = 0xFFAAAAAA.toInt()
+        cv.drawText(remDrop, w - 3f, top + ts * 1.95f, txt)
     }
 
     private fun drawMarker(cv: Canvas, x: Float, y: Float, h: Int) {
