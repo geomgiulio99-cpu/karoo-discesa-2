@@ -69,6 +69,9 @@ class DescentProfileType(
         emitter.onNext(UpdateGraphicConfig(showHeader = false))
         val fullW = Math.max(60, config.viewSize.first)
         val fullH = Math.max(40, config.viewSize.second)
+        // Il campo basso della pagina mappa dice la sua altezza al riquadro
+        // delle medie, che si appoggia subito sopra.
+        if (!config.preview && fullH < fullW * 0.9) ext.tracker.fieldH = fullH
         val k = if (fullW > PROFILE_MAX_W) PROFILE_MAX_W.toFloat() / fullW else 1f
         val w = Math.max(60, (fullW * k).toInt())
         val h = Math.max(30, (fullH * k).toInt())
@@ -144,7 +147,7 @@ class DescentProfileType(
             val x = i / 100.0
             550.0 - 180.0 * x - 12.0 * Math.sin(x * 9.0) + 8.0 * Math.cos(x * 23.0)
         }
-        drawProfile(cv, w, h, e, 3400.0, 0.42, 0.47, 9.0, 52.0, "34.6", "35.8")
+        drawProfile(cv, w, h, e, 3400.0, 0.42, 0.47, 9.0, 52.0, "34.6", "35.8", true)
     }
 
     /**
@@ -197,7 +200,7 @@ class DescentProfileType(
     private fun drawProfile(
         cv: Canvas, w: Int, h: Int, elev: DoubleArray, lengthM: Double,
         frac: Double, ghost: Double, delta: Double, elapsed: Double,
-        myAvg: String, needAvg: String
+        myAvg: String, needAvg: String, preview: Boolean = false
     ) {
         val f = clamp(frac)
         cv.drawColor(ORANGE)
@@ -338,7 +341,7 @@ class DescentProfileType(
             lab.color = if (delta.isNaN() || needAvg == "--") INK
                         else if (delta > 0.0) LOSE else WIN
             cv.drawText("PER KOM $needAvg", vx, y2, lab)
-        } else {
+        } else if (!ext.tracker.overlayOn || preview) {
             // Campo basso della pagina mappa: le medie stanno nella riga in alto,
             // nella meta' libera dalla pastiglia del distacco (a sinistra se il
             // KOM e' davanti, a destra se e' dietro). Il grafico resta libero.

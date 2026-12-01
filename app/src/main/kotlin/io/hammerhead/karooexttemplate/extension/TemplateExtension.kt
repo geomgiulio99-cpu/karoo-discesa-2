@@ -211,6 +211,10 @@ class DescentTracker(private val ext: TemplateExtension) {
     @Volatile var myAvgText = "--"
     /** Media da tenere sul tratto che manca per chiudere nel tempo del KOM. */
     @Volatile var needText = "--"
+    /** Il riquadro delle medie sopra la mappa e' attivo: il campo non le ripete. */
+    @Volatile var overlayOn = false
+    /** Altezza in pixel del campo "Profilo discesa" nella pagina mappa. */
+    @Volatile var fieldH = 0
     @Volatile var remainingText = "--"
     @Volatile var nearestDist = -1.0
     @Volatile var nearestName = ""
@@ -957,6 +961,7 @@ class TemplateExtension : KarooExtension("template-id", "1.0") {
 
     lateinit var karooSystem: KarooSystemService
     val tracker: DescentTracker by lazy { DescentTracker(this) }
+    private val overlay: MediaOverlay by lazy { MediaOverlay(applicationContext, tracker) }
 
     override val types by lazy {
         listOf(
@@ -970,6 +975,7 @@ class TemplateExtension : KarooExtension("template-id", "1.0") {
         super.onCreate()
         karooSystem = KarooSystemService(applicationContext)
         tracker.reload(applicationContext)
+        try { overlay.start() } catch (e: Exception) { }
         karooSystem.connect {
             tracker.start(applicationContext)
             syncAtBoot()
@@ -1191,6 +1197,7 @@ class TemplateExtension : KarooExtension("template-id", "1.0") {
 
     override fun onDestroy() {
         try { tracker.stop() } catch (e: Exception) { }
+        try { overlay.stop() } catch (e: Exception) { }
         try { karooSystem.disconnect() } catch (e: Exception) { }
         super.onDestroy()
     }
