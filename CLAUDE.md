@@ -204,3 +204,16 @@ i 15 s del risultato, riquadro "NUOVO KOM" / "KOM NON PRESO" con i due tempi.
 Bitmap ridotta a 320 px di larghezza e allargata dall'ImageView. Quote in
 `elev` (101 punti), scaricate solo per le discese con la stessa chiamata
 `streams` della curva. Il segnalino del KOM usa `komFracAt` (modello di ritmo).
+
+## Correzioni del 01/12/2026
+
+- **Conferma dell'aggancio dal punto di aggancio** (`baseAlong`), non da
+  `alongMax`: alongMax avanza a ogni rilevamento, quindi sotto i 54 km/h la
+  soglia dei 15 m non veniva mai superata e il cronometro si azzerava ogni 4 s
+  per tutto il primo quarto (parita' finta, poi distacco che saliva di colpo).
+  Rigiocata l'uscita su Sant'Antonio climb: ora il finale coincide con Strava.
+- In alto a destra sul profilo: MEDIA (metri ufficiali / tempo) e PER KOM
+  (metri che mancano / secondi che restano al KOM), colore del distacco.
+- Le salite sono tornate al live nativo (Giulio): `trackAll` e `nativeOff`
+  spenti sul dispositivo, live Strava del Karoo riattivato ("ATTIVA TUTTO").
+- Niente MarkLap: la media giro fuori dal segmento la calcoliamo noi a GPS.
