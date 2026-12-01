@@ -212,8 +212,9 @@ Bitmap ridotta a 320 px di larghezza e allargata dall'ImageView. Quote in
   soglia dei 15 m non veniva mai superata e il cronometro si azzerava ogni 4 s
   per tutto il primo quarto (parita' finta, poi distacco che saliva di colpo).
   Rigiocata l'uscita su Sant'Antonio climb: ora il finale coincide con Strava.
-- In alto a destra sul profilo: MEDIA (metri ufficiali / tempo) e PER KOM
-  (metri che mancano / secondi che restano al KOM), colore del distacco.
+- Riquadro medie: MEDIA (metri ufficiali / tempo) e KOM = media FISSA del
+  detentore (lunghezza / tempo KOM). Giulio non vuole la media "da tenere"
+  che si aggiorna (PER KOM, provata e tolta il 01/12/2026).
 - Le salite sono tornate al live nativo (Giulio): `trackAll` e `nativeOff`
   spenti sul dispositivo, live Strava del Karoo riattivato ("ATTIVA TUTTO").
 - Niente MarkLap: la media giro fuori dal segmento la calcoliamo noi a GPS.
