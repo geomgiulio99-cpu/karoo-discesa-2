@@ -214,7 +214,10 @@ class DescentProfileType(
         // le medie restano sul grafico, a sinistra del traguardo.
         val tall = h >= w * 0.9f
         val medTs = ts * 1.45f
-        val rowTop = if (tall) medTs * 2.75f else 0f
+        // In cima il Karoo sovrappone le sue strisce (GPS, svolte): le medie
+        // partono sotto quell'altezza, ~8% della pagina.
+        val topPad = if (tall) h * 0.08f else 0f
+        val rowTop = if (tall) topPad + medTs * 2.75f else 0f
         val rowBot = rowTop + rowH
         val textY = h - ts * 0.45f
         // Profilo alto: dalla riga del distacco fin sopra le scritte in basso.
@@ -326,7 +329,7 @@ class DescentProfileType(
             lab.textSize = medTs
             lab.textAlign = Paint.Align.RIGHT
             val vx = w - ts * 0.5f
-            val y1 = medTs * 1.15f
+            val y1 = topPad + medTs * 1.15f
             val y2 = y1 + medTs * 1.25f
             lab.color = INK
             cv.drawText("MEDIA $myAvg", vx, y1, lab)
