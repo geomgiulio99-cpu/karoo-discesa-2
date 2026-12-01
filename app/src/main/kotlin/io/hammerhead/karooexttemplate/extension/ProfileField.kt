@@ -207,12 +207,14 @@ class DescentProfileType(
         txt.color = INK
 
         // Riga del distacco alta: in discesa va letta con un'occhiata.
-        val rowH = ts * 3.0f
         // Pagina intera (campo piu' alto che largo, o quasi): le due medie
         // vanno in cima sopra a tutto, la riga del distacco sotto, e il grafico
         // scende fino in fondo allo schermo. Nel campo basso della pagina mappa
         // le medie restano sul grafico, a sinistra del traguardo.
         val tall = h >= w * 0.9f
+        // Nel campo basso della pagina mappa ogni pixel va al grafico: riga del
+        // distacco piu' stretta e scritte in basso sopra il riempimento.
+        val rowH = if (tall) ts * 3.0f else ts * 2.35f
         val medTs = ts * 1.45f
         // In cima il Karoo sovrappone le sue strisce (GPS, svolte): le medie
         // partono sotto quell'altezza, ~8% della pagina.
@@ -222,7 +224,7 @@ class DescentProfileType(
         val textY = h - ts * 0.45f
         // Profilo alto: dalla riga del distacco fin sopra le scritte in basso.
         val top = rowBot + ts * 0.15f
-        val bottom = h - ts * 1.55f
+        val bottom = if (tall) h - ts * 1.55f else h - ts * 0.6f
         val finishX = w - ts * 0.9f
 
         // Profilo: se manca la quota, una retta in discesa al suo posto.
