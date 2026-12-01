@@ -15,7 +15,7 @@ import android.widget.LinearLayout
 import android.widget.TextView
 
 /**
- * Riquadro con MEDIA e PER KOM sopra la mappa, staccato dalla fascia del
+ * Riquadro con MEDIA e KOM sopra la mappa, staccato dalla fascia del
  * grafico (Giulio, 01/12/2026). Le estensioni Karoo non possono disegnare sulla
  * mappa, quindi e' una finestra Android "sopra le altre app": serve il permesso
  * SYSTEM_ALERT_WINDOW, dato una volta via adb:
@@ -66,9 +66,11 @@ class MediaOverlay(private val ctx: Context, private val t: DescentTracker) {
         val y = (if (t.fieldH > 0) t.fieldH else 200) + 14
         if (box == null || y != shownY) { hide(); create(y) }
         l1?.text = "MEDIA ${t.myAvgText}"
-        l2?.text = "PER KOM ${t.needText}"
+        // KOM: la media tenuta dal detentore (lunghezza / tempo del KOM), fissa
+        // per tutto il segmento. Giulio non vuole la media "da tenere" che cambia.
+        l2?.text = "KOM ${t.komAvgText}"
         l2?.setTextColor(
-            if (t.needText == "--" || t.deltaText == "--") Color.WHITE
+            if (t.komAvgText == "--" || t.deltaText == "--") Color.WHITE
             else if (t.delta > 0.0) 0xFFFF6B6B.toInt() else 0xFF5BE07A.toInt()
         )
     }

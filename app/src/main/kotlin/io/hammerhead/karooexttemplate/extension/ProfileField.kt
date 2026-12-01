@@ -103,7 +103,7 @@ class DescentProfileType(
         val ghost = if (hasKom) komFracAt(seg, t.viewJoin, t.viewElapsed) else -1.0
         drawProfile(cv, w, h, seg.elev, seg.lengthM, t.viewFrac, ghost,
             if (hasKom && t.deltaText != "--") t.delta else Double.NaN, t.viewElapsed,
-            t.myAvgText, if (hasKom) t.needText else "--")
+            t.myAvgText, if (hasKom) t.komAvgText else "--")
         // Segmento finito: per i 15 s del risultato, riquadro col verdetto.
         if (t.holding && !t.active && hasKom && t.deltaText != "--") {
             drawResult(cv, w, h, t.delta, seg.komSec)
@@ -340,7 +340,7 @@ class DescentProfileType(
             cv.drawText("MEDIA $myAvg", vx, y1, lab)
             lab.color = if (delta.isNaN() || needAvg == "--") INK
                         else if (delta > 0.0) LOSE else WIN
-            cv.drawText("PER KOM $needAvg", vx, y2, lab)
+            cv.drawText("KOM $needAvg", vx, y2, lab)
         } else if (!ext.tracker.overlayOn || preview) {
             // Campo basso della pagina mappa: le medie stanno nella riga in alto,
             // nella meta' libera dalla pastiglia del distacco (a sinistra se il
@@ -352,7 +352,7 @@ class DescentProfileType(
             lab.textSize = pillH * 0.42f
             val komAhead = !delta.isNaN() && delta > 0.0
             val l1 = "MEDIA $myAvg"
-            val l2 = "PER KOM $needAvg"
+            val l2 = "KOM $needAvg"
             val pad = lab.textSize * 0.45f
             val half = w / 2f - r * 1.9f
             var tw = Math.max(lab.measureText(l1), lab.measureText(l2))
