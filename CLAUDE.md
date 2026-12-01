@@ -217,3 +217,15 @@ Bitmap ridotta a 320 px di larghezza e allargata dall'ImageView. Quote in
 - Le salite sono tornate al live nativo (Giulio): `trackAll` e `nativeOff`
   spenti sul dispositivo, live Strava del Karoo riattivato ("ATTIVA TUTTO").
 - Niente MarkLap: la media giro fuori dal segmento la calcoliamo noi a GPS.
+
+## Layout sulla pagina mappa (01/12/2026)
+
+- Il campo della Map Page ha altezza fissa: non si ridimensiona dall'editor e
+  un secondo campo va di fianco. Spenti i "Pulsanti principali" (Impostazioni
+  -> Icone pulsanti principali) la fascia scende fino al bordo dello schermo.
+- MEDIA / PER KOM stanno in `MediaOverlay`: finestra Android sopra la mappa,
+  subito sopra il campo (altezza passata da `fieldH`). Serve
+  `adb shell appops set io.hammerhead.karooexttemplate SYSTEM_ALERT_WINDOW allow`
+  (da ridare se si disinstalla l'app). Senza permesso le medie tornano nella
+  fascia. Pagina dati a tutto schermo provata e scartata: senza mappa Giulio
+  non vede dove andare.
