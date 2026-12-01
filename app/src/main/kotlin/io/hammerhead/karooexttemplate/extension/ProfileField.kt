@@ -312,23 +312,30 @@ class DescentProfileType(
         // media nel segmento e quella da tenere per prendere il KOM. In discesa
         // il profilo li' e' basso, quindi lo spazio e' libero.
         run {
-            val vx = w - ts * 0.35f
-            var vy = rowH + ts * 1.25f
+            // A sinistra del traguardo, su un riquadro arancio pieno: sopra al
+            // profilo devono restare leggibili anche nei campi bassi.
             val lab = Paint(Paint.ANTI_ALIAS_FLAG)
+            lab.typeface = Typeface.DEFAULT_BOLD
+            val room = bottom - rowH
+            lab.textSize = Math.min(ts * 1.1f, room * 0.3f)
+            val l1 = "MEDIA $myAvg"
+            val l2 = "PER KOM $needAvg"
+            val tw = Math.max(lab.measureText(l1), lab.measureText(l2))
+            val vx = finishX - sq * 1.5f
+            val y1 = rowH + lab.textSize * 1.05f
+            val y2 = y1 + lab.textSize * 1.15f
+            val bg = Paint(Paint.ANTI_ALIAS_FLAG)
+            bg.color = ORANGE
+            cv.drawRoundRect(vx - tw - lab.textSize * 0.3f, y1 - lab.textSize * 0.95f,
+                vx + lab.textSize * 0.2f, y2 + lab.textSize * 0.3f,
+                lab.textSize * 0.3f, lab.textSize * 0.3f, bg)
             lab.textAlign = Paint.Align.RIGHT
             lab.color = INK
-            lab.typeface = Typeface.DEFAULT_BOLD
-            lab.textSize = ts * 1.15f
-            val l1 = "MEDIA $myAvg"
-            cv.drawText(l1, vx, vy, lab)
-            vy += ts * 1.35f
-            val need = needAvg
-            // Verde se la media che tengo basta gia', rossa se serve di piu'.
-            val mv = myAvg.replace(',', '.').toDoubleOrNull()
-            val nv = need.replace(',', '.').toDoubleOrNull()
-            lab.color = if (mv != null && nv != null && mv >= nv) WIN
-                        else if (nv == null) INK else LOSE
-            cv.drawText("PER KOM $need", vx, vy, lab)
+            cv.drawText(l1, vx, y1, lab)
+            // Stesso colore del distacco: verde davanti al KOM, rosso dietro.
+            lab.color = if (delta.isNaN() || needAvg == "--") INK
+                        else if (delta > 0.0) LOSE else WIN
+            cv.drawText(l2, vx, y2, lab)
         }
 
         // In basso: km fatti, tempo nel segmento, km che mancano.
