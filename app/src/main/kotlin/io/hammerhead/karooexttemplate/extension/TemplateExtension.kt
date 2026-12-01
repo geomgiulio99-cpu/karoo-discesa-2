@@ -209,6 +209,8 @@ class DescentTracker(private val ext: TemplateExtension) {
     @Volatile var ahead = false
     @Volatile var komAvgText = "--"
     @Volatile var myAvgText = "--"
+    /** Media da tenere sul tratto che manca per chiudere nel tempo del KOM. */
+    @Volatile var needText = "--"
     @Volatile var remainingText = "--"
     @Volatile var nearestDist = -1.0
     @Volatile var nearestName = ""
@@ -255,6 +257,8 @@ class DescentTracker(private val ext: TemplateExtension) {
     private var polyLen = 0.0
     private var alongMax = 0.0
     private var joinFrac = 0.0
+    /** Punto di aggancio: l'avanzamento vero si misura da qui, non dal fix prima. */
+    private var baseAlong = 0.0
     private var startMs = 0L
     private var offTrack = 0
     private var lastProgressMs = 0L
@@ -478,6 +482,7 @@ class DescentTracker(private val ext: TemplateExtension) {
             deltaText = fmtDelta(sv)
             ahead = sv < 0
             myAvgText = "%.1f".format(along / vt * 3.6)
+            needText = if (kom - vt > 1.0) "%.1f".format((len - along) / (kom - vt) * 3.6) else "--"
             remainingText = fmtKm(len - along)
             viewFrac = frac
             viewElapsed = vt
@@ -513,6 +518,7 @@ class DescentTracker(private val ext: TemplateExtension) {
 
     private fun resetTexts() {
         deltaText = "--"; komAvgText = "--"; myAvgText = "--"; remainingText = "--"
+        needText = "--"
         ahead = false; delta = 0.0
         viewSeg = null
     }
@@ -716,7 +722,13 @@ class DescentTracker(private val ext: TemplateExtension) {
         // crescerebbe di un secondo al secondo senza che si stia perdendo nulla.
         // Finche' la progressione non parte, la base di partenza scorre.
         if (!confirmed) {
-            if (along > alongMax + 15.0) {
+            // Prima si confrontava con alongMax, che avanza a ogni rilevamento:
+            // sotto i 54 km/h (15 m al secondo) la conferma non arrivava mai e
+            // ogni 4 s l'aggancio veniva rifatto, azzerando il cronometro. Per
+            // tutto il primo quarto il distacco restava a zero e poi cresceva di
+            // colpo (Sant'Antonio climb, 01/12/2026). Conta l'avanzamento dal
+            // punto di aggancio.
+            if (along > baseAlong + 15.0) {
                 confirmed = true
             } else if (now - startMs > 4000L) {
                 val info = onTrack(c, lat, lng)
@@ -728,6 +740,7 @@ class DescentTracker(private val ext: TemplateExtension) {
                     startMs = now
                     joinFrac = info[1]
                     alongMax = joinFrac * polyLen
+                    baseAlong = alongMax
                     traveled = alongMax
                     viewJoin = joinFrac
                     viewFrac = joinFrac
@@ -793,6 +806,7 @@ class DescentTracker(private val ext: TemplateExtension) {
             avgSmooth = if (avgSmooth < 0.0) raw else avgSmooth + (raw - avgSmooth) * 0.25
             myAvgText = "%.1f".format(avgSmooth)
         } else myAvgText = "0.0"
+        needText = needAvg(c, elapsed, if (polyLen > 0.0) (polyLen - alongMax) / polyLen else 0.0)
         remainingText = fmtKm(polyLen - alongMax)
         viewFrac = frac
         viewElapsed = elapsed
@@ -803,6 +817,19 @@ class DescentTracker(private val ext: TemplateExtension) {
         // Traguardo passato: la distanza dall'arrivo ha smesso di calare e risale.
         val crossed = frac > 0.85 && minToEnd < 60.0 && toEnd > minToEnd + 20.0
         if (frac >= 0.985 || crossed || (frac > 0.9 && toEnd < 50.0)) finish(elapsed)
+    }
+
+    /**
+     * Velocita' media che serve sul tratto che manca per chiudere nel tempo del
+     * KOM: metri che mancano diviso secondi che restano. "--" se il KOM non
+     * c'e' o se il tempo e' gia' finito.
+     */
+    private fun needAvg(c: Descent, elapsed: Double, remFrac: Double): String {
+        if (c.komSec <= 0.0 || c.lengthM <= 0.0) return "--"
+        val left = c.komSec * (1.0 - expectedFrac(c.curve, joinFrac)) - elapsed
+        if (left <= 1.0) return "--"
+        val v = c.lengthM * remFrac / left * 3.6
+        return if (v > 150.0) "--" else "%.1f".format(v)
     }
 
     private fun begin(d: Descent, jFrac: Double, totalLen: Double, lat: Double, lng: Double) {
@@ -817,6 +844,7 @@ class DescentTracker(private val ext: TemplateExtension) {
         if (polyLen <= 0.0) polyLen = if (totalLen > 0) totalLen else d.lengthM
         joinFrac = jFrac
         alongMax = joinFrac * polyLen
+        baseAlong = alongMax
         traveled = alongMax
         avgSmooth = -1.0
         viewJoin = joinFrac
@@ -846,6 +874,7 @@ class DescentTracker(private val ext: TemplateExtension) {
         ahead = false
         komAvgText = if (d.komSec > 0) "%.1f".format(komAvgKmh(d)) else "--"
         myAvgText = "0.0"
+        needText = needAvg(d, 0.0, 1.0 - joinFrac)
         remainingText = fmtKm(polyLen - alongMax)
         // Niente MarkLap: apriva la videata dei giri sopra il campo proprio
         // all'ingresso. La media del giro la teniamo noi da qui.
@@ -883,6 +912,7 @@ class DescentTracker(private val ext: TemplateExtension) {
         if (total > 1.0) myAvgText = "%.1f".format(lenOff * (1.0 - joinFrac) / total * 3.6)
         viewFrac = 1.0
         viewElapsed = total
+        needText = "--"
         ahead = c.komSec > 0 && fin < 0
         remainingText = "0.00"
         holdUntil = System.currentTimeMillis() + 15000L

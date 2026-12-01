@@ -99,7 +99,8 @@ class DescentProfileType(
         val hasKom = seg.komSec > 0.0
         val ghost = if (hasKom) komFracAt(seg, t.viewJoin, t.viewElapsed) else -1.0
         drawProfile(cv, w, h, seg.elev, seg.lengthM, t.viewFrac, ghost,
-            if (hasKom && t.deltaText != "--") t.delta else Double.NaN, t.viewElapsed)
+            if (hasKom && t.deltaText != "--") t.delta else Double.NaN, t.viewElapsed,
+            t.myAvgText, if (hasKom) t.needText else "--")
         // Segmento finito: per i 15 s del risultato, riquadro col verdetto.
         if (t.holding && !t.active && hasKom && t.deltaText != "--") {
             drawResult(cv, w, h, t.delta, seg.komSec)
@@ -143,7 +144,7 @@ class DescentProfileType(
             val x = i / 100.0
             550.0 - 180.0 * x - 12.0 * Math.sin(x * 9.0) + 8.0 * Math.cos(x * 23.0)
         }
-        drawProfile(cv, w, h, e, 3400.0, 0.42, 0.47, 9.0, 52.0)
+        drawProfile(cv, w, h, e, 3400.0, 0.42, 0.47, 9.0, 52.0, "34.6", "35.8")
     }
 
     /**
@@ -195,7 +196,8 @@ class DescentProfileType(
      */
     private fun drawProfile(
         cv: Canvas, w: Int, h: Int, elev: DoubleArray, lengthM: Double,
-        frac: Double, ghost: Double, delta: Double, elapsed: Double
+        frac: Double, ghost: Double, delta: Double, elapsed: Double,
+        myAvg: String, needAvg: String
     ) {
         val f = clamp(frac)
         cv.drawColor(ORANGE)
@@ -207,8 +209,9 @@ class DescentProfileType(
         // Riga del distacco alta: in discesa va letta con un'occhiata.
         val rowH = ts * 3.0f
         val textY = h - ts * 0.45f
-        val top = rowH + ts * 0.9f
-        val bottom = h - ts * 1.9f
+        // Profilo alto: dalla riga del distacco fin sopra le scritte in basso.
+        val top = rowH + ts * 0.35f
+        val bottom = h - ts * 1.55f
         val finishX = w - ts * 0.9f
 
         // Profilo: se manca la quota, una retta in discesa al suo posto.
@@ -303,6 +306,29 @@ class DescentProfileType(
             txt.textSize = ts
             txt.typeface = Typeface.DEFAULT
             txt.color = INK
+        }
+
+        // In alto a destra sopra il grafico, una sopra l'altra: la propria
+        // media nel segmento e quella da tenere per prendere il KOM. In discesa
+        // il profilo li' e' basso, quindi lo spazio e' libero.
+        run {
+            val vx = w - ts * 0.35f
+            var vy = rowH + ts * 1.25f
+            val lab = Paint(Paint.ANTI_ALIAS_FLAG)
+            lab.textAlign = Paint.Align.RIGHT
+            lab.color = INK
+            lab.typeface = Typeface.DEFAULT_BOLD
+            lab.textSize = ts * 1.15f
+            val l1 = "MEDIA $myAvg"
+            cv.drawText(l1, vx, vy, lab)
+            vy += ts * 1.35f
+            val need = needAvg
+            // Verde se la media che tengo basta gia', rossa se serve di piu'.
+            val mv = myAvg.replace(',', '.').toDoubleOrNull()
+            val nv = need.replace(',', '.').toDoubleOrNull()
+            lab.color = if (mv != null && nv != null && mv >= nv) WIN
+                        else if (nv == null) INK else LOSE
+            cv.drawText("PER KOM $need", vx, vy, lab)
         }
 
         // In basso: km fatti, tempo nel segmento, km che mancano.
