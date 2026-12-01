@@ -342,25 +342,36 @@ class DescentProfileType(
             // Campo basso della pagina mappa: le medie stanno nella riga in alto,
             // nella meta' libera dalla pastiglia del distacco (a sinistra se il
             // KOM e' davanti, a destra se e' dietro). Il grafico resta libero.
+            // Riquadro nero a se', in cima: staccato dal resto e ben leggibile.
             val lab = Paint(Paint.ANTI_ALIAS_FLAG)
             lab.typeface = Typeface.DEFAULT_BOLD
-            lab.textSize = Math.min(ts * 1.15f, rowH * 0.36f)
+            val pillH = rowH * 0.88f
+            lab.textSize = pillH * 0.42f
             val komAhead = !delta.isNaN() && delta > 0.0
             val l1 = "MEDIA $myAvg"
             val l2 = "PER KOM $needAvg"
-            val half = w / 2f - r * 1.8f
-            val tw = Math.max(lab.measureText(l1), lab.measureText(l2))
-            if (tw > half && tw > 0f) lab.textSize *= half / tw
-            val y1 = cy - lab.textSize * 0.15f
-            val y2 = y1 + lab.textSize * 1.1f
-            val vx: Float
-            if (komAhead) { lab.textAlign = Paint.Align.LEFT; vx = r * 0.4f }
-            else { lab.textAlign = Paint.Align.RIGHT; vx = w - r * 0.4f }
-            lab.color = INK
-            cv.drawText(l1, vx, y1, lab)
-            lab.color = if (delta.isNaN() || needAvg == "--") INK
-                        else if (delta > 0.0) LOSE else WIN
-            cv.drawText(l2, vx, y2, lab)
+            val pad = lab.textSize * 0.45f
+            val half = w / 2f - r * 1.9f
+            var tw = Math.max(lab.measureText(l1), lab.measureText(l2))
+            if (tw + pad * 2 > half && tw > 0f) {
+                lab.textSize *= (half - pad * 2) / tw
+                tw = Math.max(lab.measureText(l1), lab.measureText(l2))
+            }
+            val bw = tw + pad * 2
+            val bl = if (komAhead) r * 0.4f else w - r * 0.4f - bw
+            val bt = cy - pillH / 2
+            val bb = cy + pillH / 2
+            val box = Paint(Paint.ANTI_ALIAS_FLAG)
+            box.color = INK
+            cv.drawRoundRect(bl, bt, bl + bw, bb, pillH * 0.25f, pillH * 0.25f, box)
+            lab.textAlign = Paint.Align.LEFT
+            val y1 = cy - lab.textSize * 0.12f
+            val y2 = y1 + lab.textSize * 1.08f
+            lab.color = Color.WHITE
+            cv.drawText(l1, bl + pad, y1, lab)
+            lab.color = if (delta.isNaN() || needAvg == "--") Color.WHITE
+                        else if (delta > 0.0) 0xFFFF6B6B.toInt() else 0xFF5BE07A.toInt()
+            cv.drawText(l2, bl + pad, y2, lab)
         }
 
         // In basso: km fatti, tempo nel segmento, km che mancano.
