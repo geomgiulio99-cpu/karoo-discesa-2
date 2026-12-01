@@ -221,7 +221,7 @@ class DescentProfileType(
         val rowBot = rowTop + rowH
         val textY = h - ts * 0.45f
         // Profilo alto: dalla riga del distacco fin sopra le scritte in basso.
-        val top = rowBot + ts * 0.35f
+        val top = rowBot + ts * 0.15f
         val bottom = h - ts * 1.55f
         val finishX = w - ts * 0.9f
 
@@ -336,28 +336,26 @@ class DescentProfileType(
             lab.color = if (delta.isNaN() || needAvg == "--") INK
                         else if (delta > 0.0) LOSE else WIN
             cv.drawText("PER KOM $needAvg", vx, y2, lab)
-        } else run {
-            // A sinistra del traguardo, su un riquadro arancio pieno: sopra al
-            // profilo devono restare leggibili anche nei campi bassi.
+        } else {
+            // Campo basso della pagina mappa: le medie stanno nella riga in alto,
+            // nella meta' libera dalla pastiglia del distacco (a sinistra se il
+            // KOM e' davanti, a destra se e' dietro). Il grafico resta libero.
             val lab = Paint(Paint.ANTI_ALIAS_FLAG)
             lab.typeface = Typeface.DEFAULT_BOLD
-            val room = bottom - rowH
-            lab.textSize = Math.min(ts * 1.1f, room * 0.3f)
+            lab.textSize = Math.min(ts * 1.15f, rowH * 0.36f)
+            val komAhead = !delta.isNaN() && delta > 0.0
             val l1 = "MEDIA $myAvg"
             val l2 = "PER KOM $needAvg"
+            val half = w / 2f - r * 1.8f
             val tw = Math.max(lab.measureText(l1), lab.measureText(l2))
-            val vx = finishX - sq * 1.5f
-            val y1 = rowH + lab.textSize * 1.05f
-            val y2 = y1 + lab.textSize * 1.15f
-            val bg = Paint(Paint.ANTI_ALIAS_FLAG)
-            bg.color = ORANGE
-            cv.drawRoundRect(vx - tw - lab.textSize * 0.3f, y1 - lab.textSize * 0.95f,
-                vx + lab.textSize * 0.2f, y2 + lab.textSize * 0.3f,
-                lab.textSize * 0.3f, lab.textSize * 0.3f, bg)
-            lab.textAlign = Paint.Align.RIGHT
+            if (tw > half && tw > 0f) lab.textSize *= half / tw
+            val y1 = cy - lab.textSize * 0.15f
+            val y2 = y1 + lab.textSize * 1.1f
+            val vx: Float
+            if (komAhead) { lab.textAlign = Paint.Align.LEFT; vx = r * 0.4f }
+            else { lab.textAlign = Paint.Align.RIGHT; vx = w - r * 0.4f }
             lab.color = INK
             cv.drawText(l1, vx, y1, lab)
-            // Stesso colore del distacco: verde davanti al KOM, rosso dietro.
             lab.color = if (delta.isNaN() || needAvg == "--") INK
                         else if (delta > 0.0) LOSE else WIN
             cv.drawText(l2, vx, y2, lab)
