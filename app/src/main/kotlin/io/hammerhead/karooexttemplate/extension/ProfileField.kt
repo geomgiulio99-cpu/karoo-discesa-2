@@ -208,9 +208,17 @@ class DescentProfileType(
 
         // Riga del distacco alta: in discesa va letta con un'occhiata.
         val rowH = ts * 3.0f
+        // Pagina intera (campo piu' alto che largo, o quasi): le due medie
+        // vanno in cima sopra a tutto, la riga del distacco sotto, e il grafico
+        // scende fino in fondo allo schermo. Nel campo basso della pagina mappa
+        // le medie restano sul grafico, a sinistra del traguardo.
+        val tall = h >= w * 0.9f
+        val medTs = ts * 1.45f
+        val rowTop = if (tall) medTs * 2.75f else 0f
+        val rowBot = rowTop + rowH
         val textY = h - ts * 0.45f
         // Profilo alto: dalla riga del distacco fin sopra le scritte in basso.
-        val top = rowH + ts * 0.35f
+        val top = rowBot + ts * 0.35f
         val bottom = h - ts * 1.55f
         val finishX = w - ts * 0.9f
 
@@ -252,7 +260,7 @@ class DescentProfileType(
         // Traguardo a scacchi.
         val sq = Math.max(3f, h / 45f)
         val chk = Paint()
-        var yy = rowH + ts * 0.4f
+        var yy = rowBot + ts * 0.4f
         var k = 0
         while (yy < bottom + sq) {
             chk.color = if (k % 2 == 0) INK else Color.WHITE
@@ -276,7 +284,7 @@ class DescentProfileType(
         drawMe(cv, meX, meY, r)
 
         // Riga in alto: io al centro, il KOM a destra se davanti, a sinistra se dietro.
-        val cy = rowH / 2f + ts * 0.1f
+        val cy = rowTop + rowH / 2f + ts * 0.1f
         val cx = w / 2f
         drawMe(cv, cx, cy, r)
         if (!delta.isNaN()) {
@@ -311,7 +319,21 @@ class DescentProfileType(
         // In alto a destra sopra il grafico, una sopra l'altra: la propria
         // media nel segmento e quella da tenere per prendere il KOM. In discesa
         // il profilo li' e' basso, quindi lo spazio e' libero.
-        run {
+        if (tall) {
+            // In cima, a destra, una sopra l'altra.
+            val lab = Paint(Paint.ANTI_ALIAS_FLAG)
+            lab.typeface = Typeface.DEFAULT_BOLD
+            lab.textSize = medTs
+            lab.textAlign = Paint.Align.RIGHT
+            val vx = w - ts * 0.5f
+            val y1 = medTs * 1.15f
+            val y2 = y1 + medTs * 1.25f
+            lab.color = INK
+            cv.drawText("MEDIA $myAvg", vx, y1, lab)
+            lab.color = if (delta.isNaN() || needAvg == "--") INK
+                        else if (delta > 0.0) LOSE else WIN
+            cv.drawText("PER KOM $needAvg", vx, y2, lab)
+        } else run {
             // A sinistra del traguardo, su un riquadro arancio pieno: sopra al
             // profilo devono restare leggibili anche nei campi bassi.
             val lab = Paint(Paint.ANTI_ALIAS_FLAG)
