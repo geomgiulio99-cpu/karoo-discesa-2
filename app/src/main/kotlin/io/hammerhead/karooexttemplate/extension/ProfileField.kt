@@ -403,12 +403,22 @@ class DescentProfileType(
         val nw = p.measureText(num)
         p.textSize = ts * 0.7f
         val kw = p.measureText("KM")
-        val x0 = if (alignRight) x - nw - kw else x
+        // Pastiglia nera come quella del tempo: si legge anche sopra il profilo.
+        val pad = ts * 0.5f
+        val x0 = if (alignRight) x - pad - nw - kw else x + pad
+        val cy = y - ts * 0.36f
+        val bg = Paint(Paint.ANTI_ALIAS_FLAG)
+        bg.color = INK
+        val ph = ts * 1.4f
+        cv.drawRoundRect(x0 - pad, cy - ph / 2, x0 + nw + kw + pad, cy + ph / 2, ph / 2, ph / 2, bg)
+        val old = p.color
+        p.color = Color.WHITE
         p.textSize = ts * 1.15f
         cv.drawText(num, x0, y, p)
         p.textSize = ts * 0.7f
         cv.drawText("KM", x0 + nw, y, p)
         p.textSize = ts
+        p.color = old
     }
 
     /** Il proprio segnalino: pallino giallo con anello nero. */
