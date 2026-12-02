@@ -230,3 +230,13 @@ Bitmap ridotta a 320 px di larghezza e allargata dall'ImageView. Quote in
   (da ridare se si disinstalla l'app). Senza permesso le medie tornano nella
   fascia. Pagina dati a tutto schermo provata e scartata: senza mappa Giulio
   non vede dove andare.
+
+## 02/12/2026: segmenti oltre i 200 e profilo Gravel
+
+- Il live nativo non e' partito su "Gravel da Rinco a bivio sp22": non e' tra i
+  200 che il Karoo sincronizza (294 preferiti). `trackAll` va tenuto ACCESO:
+  i non-discesa li prende l'estensione solo se il nativo non parte entro 8 s.
+  Quote scaricate per tutti i segmenti.
+- Giulio esce anche col profilo Gravel: anche li' la Map Page deve avere
+  "Profilo discesa" (aveva ancora "Distacco KOM"). Controllare tutti i profili
+  usati quando si cambia campo.
