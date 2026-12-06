@@ -22,7 +22,8 @@ import android.widget.TextView
  *   adb shell appops set io.hammerhead.karooexttemplate SYSTEM_ALERT_WINDOW allow
  * Senza permesso non compare e le medie tornano dentro la fascia.
  *
- * Si vede solo dentro una discesa e nei 15 s del risultato. Sta in basso a
+ * Si vede solo dentro una discesa (mai su salite e pianeggianti) e nei 15 s
+ * del risultato. Sta in basso a
  * destra, subito sopra il campo "Profilo discesa": l'altezza del campo la
  * comunica il campo stesso (tracker.fieldH).
  */
@@ -60,7 +61,9 @@ class MediaOverlay(private val ctx: Context, private val t: DescentTracker) {
     private fun update() {
         val ok = allowed()
         t.overlayOn = ok
-        val show = ok && (t.active || t.holding) && t.viewSeg != null
+        // Solo nelle discese (Giulio, 06/12/2026): sulle salite col live nativo
+        // del Karoo il riquadro compariva sopra la sua schermata e confondeva.
+        val show = ok && (t.active || t.holding) && t.viewSeg?.isDescent == true
         if (!show) { hide(); return }
         // Subito sopra il campo: altezza del campo piu' un piccolo stacco.
         val y = (if (t.fieldH > 0) t.fieldH else 200) + 14
