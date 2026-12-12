@@ -240,3 +240,11 @@ Bitmap ridotta a 320 px di larghezza e allargata dall'ImageView. Quote in
 - Giulio esce anche col profilo Gravel: anche li' la Map Page deve avere
   "Profilo discesa" (aveva ancora "Distacco KOM"). Controllare tutti i profili
   usati quando si cambia campo.
+
+## 12/12/2026: riquadro medie con la navigazione
+
+- Con navigazione attiva (punto o traccia) il Karoo mette freccia e barra sotto
+  la striscia e la alza di ~75 px: il riquadro finiva sopra il grafico.
+  `tracker.navigating` (da OnNavigationState) + `MediaOverlay.NAV_LIFT = 76`,
+  misurato sulla foto di Giulio, non provato in casa (senza GPS niente
+  navigazione). Se e' ancora storto: ritoccare NAV_LIFT.
