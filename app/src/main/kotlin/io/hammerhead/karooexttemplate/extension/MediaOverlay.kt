@@ -29,6 +29,8 @@ import android.widget.TextView
  */
 class MediaOverlay(private val ctx: Context, private val t: DescentTracker) {
 
+    companion object { const val NAV_LIFT = 76 }
+
     private val main = Handler(Looper.getMainLooper())
     private val wm by lazy { ctx.getSystemService(Context.WINDOW_SERVICE) as WindowManager }
     private var box: LinearLayout? = null
@@ -66,7 +68,11 @@ class MediaOverlay(private val ctx: Context, private val t: DescentTracker) {
         val show = ok && (t.active || t.holding) && t.viewSeg?.isDescent == true
         if (!show) { hide(); return }
         // Subito sopra il campo: altezza del campo piu' un piccolo stacco.
-        val y = (if (t.fieldH > 0) t.fieldH else 200) + 14
+        // Con la navigazione (punto o traccia) il Karoo mette freccia e barra
+        // sotto la striscia e la alza di ~75 px: il riquadro ci restava sopra e
+        // copriva il grafico. Misurato sulla foto di Giulio del 12/12/2026.
+        val base = if (t.fieldH > 0) t.fieldH else 200
+        val y = if (t.navigating) base + NAV_LIFT + 4 else base + 14
         if (box == null || y != shownY) { hide(); create(y) }
         l1?.text = "MEDIA ${t.myAvgText}"
         // KOM: la media tenuta dal detentore (lunghezza / tempo del KOM), fissa

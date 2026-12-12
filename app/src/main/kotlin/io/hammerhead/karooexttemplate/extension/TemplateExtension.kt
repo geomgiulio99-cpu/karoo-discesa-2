@@ -215,6 +215,9 @@ class DescentTracker(private val ext: TemplateExtension) {
     @Volatile var overlayOn = false
     /** Altezza in pixel del campo "Profilo discesa" nella pagina mappa. */
     @Volatile var fieldH = 0
+    // Navigazione attiva (punto o traccia): il Karoo alza la striscia bassa
+    // per far posto a freccia e barra della navigazione (Giulio, 12/12/2026).
+    @Volatile var navigating = false
     @Volatile var remainingText = "--"
     @Volatile var nearestDist = -1.0
     @Volatile var nearestName = ""
@@ -403,6 +406,7 @@ class DescentTracker(private val ext: TemplateExtension) {
             navConsumer = try {
                 ext.karooSystem.addConsumer { ev: OnNavigationState ->
                     val st = ev.state
+                    navigating = st !is OnNavigationState.NavigationState.Idle
                     if (st is OnNavigationState.NavigationState.NavigatingToDestination) {
                         try { onPoiChosen(st.destination) } catch (e: Exception) { }
                     }
