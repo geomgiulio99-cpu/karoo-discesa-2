@@ -248,3 +248,17 @@ Bitmap ridotta a 320 px di larghezza e allargata dall'ImageView. Quote in
   `tracker.navigating` (da OnNavigationState) + `MediaOverlay.NAV_LIFT = 76`,
   misurato sulla foto di Giulio, non provato in casa (senza GPS niente
   navigazione). Se e' ancora storto: ritoccare NAV_LIFT.
+
+## 16/12/2026: riquadro medie stretto a destra
+
+- La freccia della posizione sta sempre al centro (x 205-275 su 480): il
+  riquadro MEDIA/KOM deve restare a destra di x = 300. Etichette 10sp, numeri
+  21sp, larghezze minime fisse, margine destro 4 px. NAV_LIFT = 76 confermato.
+- Provato sul Karoo con navigazione vera e GPS simulato lungo la discesa:
+  `cmd location providers add-test-provider gps` dopo `appops set
+  com.android.shell android:mock_location allow` (script gps.sh e poly.py in
+  `D:\cartelle bloccate\karoo-discese-prova`). "Vai a" sulla bandierina FINE
+  con la mappa sbloccata dal lucchetto. Alla fine togliere il provider di prova
+  ed eliminare l'uscita.
+- Si compila anche in locale: copia del progetto con il modulo `lib` di
+  karoo-campanello al posto di karoo-ext da GitHub Packages. La firma e' la stessa.

@@ -26,6 +26,10 @@ import android.widget.TextView
  * del risultato. Sta in basso a
  * destra, subito sopra il campo "Profilo discesa": l'altezza del campo la
  * comunica il campo stesso (tracker.fieldH).
+ *
+ * Stretto e attaccato al bordo destro (Giulio, 16/12/2026): la freccia della
+ * posizione sta al centro della mappa (x = 240 su 480) e il riquadro largo la
+ * copriva. Etichette piccole, numeri grandi come prima.
  */
 class MediaOverlay(private val ctx: Context, private val t: DescentTracker) {
 
@@ -74,10 +78,10 @@ class MediaOverlay(private val ctx: Context, private val t: DescentTracker) {
         val base = if (t.fieldH > 0) t.fieldH else 200
         val y = if (t.navigating) base + NAV_LIFT + 4 else base + 14
         if (box == null || y != shownY) { hide(); create(y) }
-        l1?.text = "MEDIA ${t.myAvgText}"
+        l1?.text = t.myAvgText
         // KOM: la media tenuta dal detentore (lunghezza / tempo del KOM), fissa
         // per tutto il segmento. Giulio non vuole la media "da tenere" che cambia.
-        l2?.text = "KOM ${t.komAvgText}"
+        l2?.text = t.komAvgText
         l2?.setTextColor(
             if (t.komAvgText == "--" || t.deltaText == "--") Color.WHITE
             else if (t.delta > 0.0) 0xFFFF6B6B.toInt() else 0xFF5BE07A.toInt()
@@ -87,24 +91,40 @@ class MediaOverlay(private val ctx: Context, private val t: DescentTracker) {
     private fun create(y: Int) {
         val b = LinearLayout(ctx)
         b.orientation = LinearLayout.VERTICAL
-        b.setPadding(22, 10, 22, 12)
+        b.setPadding(12, 8, 12, 9)
         val bg = GradientDrawable()
         bg.setColor(0xF0111111.toInt())
-        bg.cornerRadius = 20f
+        bg.cornerRadius = 16f
         bg.setStroke(3, 0xFFF7891F.toInt())
         b.background = bg
-        fun line(): TextView {
+        fun text(sp: Float): TextView {
             val tv = TextView(ctx)
             tv.setTextColor(Color.WHITE)
-            tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 21f)
+            tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp)
             tv.typeface = Typeface.DEFAULT_BOLD
             tv.includeFontPadding = false
+            tv.maxLines = 1
             return tv
         }
-        val a = line()
-        val c = line()
-        b.addView(a)
-        b.addView(c)
+        // Una riga: etichetta piccola a sinistra, numero grande a destra.
+        // Larghezze minime fisse: il riquadro non balla quando cambiano le cifre.
+        fun row(label: String): TextView {
+            val r = LinearLayout(ctx)
+            r.orientation = LinearLayout.HORIZONTAL
+            r.gravity = Gravity.CENTER_VERTICAL
+            val n = text(10f)
+            n.text = label
+            n.minWidth = 66
+            val v = text(21f)
+            v.gravity = Gravity.END
+            v.minWidth = 78
+            r.addView(n)
+            r.addView(v)
+            b.addView(r)
+            return v
+        }
+        val a = row("MEDIA")
+        val c = row("KOM")
         val lp = WindowManager.LayoutParams(
             WindowManager.LayoutParams.WRAP_CONTENT,
             WindowManager.LayoutParams.WRAP_CONTENT,
@@ -115,7 +135,7 @@ class MediaOverlay(private val ctx: Context, private val t: DescentTracker) {
             PixelFormat.TRANSLUCENT
         )
         lp.gravity = Gravity.BOTTOM or Gravity.END
-        lp.x = 10
+        lp.x = 4
         lp.y = y
         wm.addView(b, lp)
         box = b; l1 = a; l2 = c; shownY = y
